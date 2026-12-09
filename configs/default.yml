@@ -1,0 +1,5 @@
+# Default parameters of gcpaths (also the function defaults).
+tie_rel_tol: 1.0e-09     # path lengths within tie_rel_tol * max(1, d) count as equal
+eps: 1.0e-12             # betweenness values within eps count as equal in permutation p-values
+n_shuffles: 1000         # shuffles per window in shuffle_test
+seed: 0                  # representative paths and shuffles

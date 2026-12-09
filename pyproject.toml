@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gcpaths"
+version = "0.1.0"
+description = "Optimal paths, betweenness, shuffle tests, knockouts and domain routes on correlation-weighted residue networks"
+readme = "README.md"
+requires-python = ">=3.9"
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
+authors = [{ name = "gcpaths contributors" }]
+keywords = ["molecular dynamics", "allostery", "dynamical network analysis", "generalized correlation",
+            "shortest paths", "betweenness", "permutation test"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Scientific/Engineering :: Bio-Informatics",
+    "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = [
+    "numpy>=1.22",
+    "scipy>=1.8",
+    "pandas>=1.4",
+    "pyarrow>=8",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7", "networkx>=2.8", "matplotlib>=3.5"]
+plot = ["matplotlib>=3.5"]
+
+[project.scripts]
+gcpaths = "gcpaths.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "router_ranking/tests", "plotting/tests"]

@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.venv/
+venv/
+.omc/
+.ipynb_checkpoints/
+tutorial/outputs/
+tool.yml
+.github/
