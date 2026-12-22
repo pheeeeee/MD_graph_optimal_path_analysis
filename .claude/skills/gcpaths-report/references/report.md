@@ -149,9 +149,16 @@ python scripts/report.py           # reads study.json and the summary tables
   (`epsilon\_g`), percent signs escaped. A raw Greek letter or underscore from a table name or from pasted text
   stops pdflatex. `report.py` converts the cells of its tables itself.
 - Compile until references are stable (two or three passes), then search the log for `undefined` and `Overfull`.
-  Both must be absent. Search the sources for `\tofill{`: only the two helper macros of `report.tex` may remain.
-- Render the new pages to images and look at them: floats that drift pages away, tables too small to read, a figure
-  cut at the margin.
+  Both must be absent. Search the section files for `\tofill{`: none may remain, and the compiled text shows no red
+  note.
+- LaTeX writes outside the report folder unless told otherwise: caches and generated fonts go to a folder of the
+  TeX installation or of the home directory. Where nothing may be written outside the project, set `TEXMFVAR`,
+  `TEXMFCACHE` and `VARTEXFONTS` to a folder of the study, as `templates/env.sh` does.
+- Render the pages to images and look at every one: floats that drift pages away, tables too small to read, a
+  figure cut at the margin. A sheet of small page images is enough for a first pass
+  (`pdftoppm -r 40 -png report.pdf pages/p`), then open the pages with tables and figures at a readable size.
+- The report states the counts of its own check through the macros of `tables/check_counts.tex`
+  (`verification.md`, step 6). Compile once more after the last run of the check.
 - Every `\ref` needs its `\label`; every table and figure is referred to in the text.
 
 ## 8. The summary

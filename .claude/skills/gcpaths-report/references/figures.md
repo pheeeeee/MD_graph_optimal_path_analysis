@@ -37,10 +37,15 @@ structure perpendicular to that, unless `study.json` names the chains that shoul
 a view in which the parts of the structure that matter do not hide each other, and keep it for all figures.
 
 Other settings of the block `report`: `names` (the words for sources, targets and the two sides of the target
-region), `chain_colors`, `chain_order`, `domain_order`, `map_color_column`, and `map_traces`. The maps join the
-residues of a chain in the order of the node table, which draws the backbone when the positions come from a
-structure. If the positions are a schematic layout, in which neighbours in the sequence are not neighbours in space,
-set `"map_traces": false` and the residues are drawn as dots.
+region), `chain_colors`, `chain_order`, `domain_order`, `map_color_column`, and `map_traces`.
+
+**Traces or dots.** The maps join the residues of a chain in the order of the node table, which draws the backbone
+when the positions come from a structure. In a schematic layout, in which neighbours in the sequence are not
+neighbours in space, such a line would cross the picture, and the residues are drawn as dots. `report.py` decides
+from the positions: it draws traces when residues that follow each other in a chain lie as close as residues in
+contact (the 90th percentile of their distances is not above that of the contacts). It prints the two ranges of
+distances and its decision, and writes them to `paths_numbers.csv` for the caption. `"map_traces": true` or `false`
+overrides the decision.
 
 ## Drawing rules that were learned the hard way
 
@@ -62,8 +67,10 @@ The script follows them. They also hold for any figure you add yourself.
 - **Same axes in every panel** of a figure.
 - **Sizes for the page.** The figures are exactly as wide as the text (6.5 in) with fonts of 5 to 7 pt at that size,
   and fonts are embedded.
-- **Same file every run.** The PDFs are written without a creation date. Otherwise every rerun changes the file,
-  and a later upload sends unchanged pictures again.
+- **Same file every run.** The figures that `report.py` draws are written without a creation date, and the maps of
+  the package tool with a fixed one, so that the same data give the same bytes. Otherwise every rerun changes the
+  file, and a later upload sends unchanged pictures again. Do the same in figures of your own
+  (`metadata={"CreationDate": None}`).
 
 ## Look at the result
 

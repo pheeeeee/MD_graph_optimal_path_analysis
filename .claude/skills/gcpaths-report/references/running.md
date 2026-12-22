@@ -38,6 +38,11 @@
   results bit-for-bit reproducible.
 - Set `GIT_OPTIONAL_LOCKS=0` whenever you run `git status` on the clone, from the first look on: otherwise git
   refreshes the index of a repository you were told not to change.
+- **Keep the environment in one file.** `templates/env.sh` sets everything above, and points the places where
+  Python, matplotlib, fontconfig and LaTeX write on their own (`TMPDIR`, `MPLCONFIGDIR`, `XDG_CACHE_HOME`,
+  `TEXMFVAR`, `TEXMFCACHE`) into a `.cache/` folder of the study. Copy it into the study, set its three marked
+  values and source it before every command. `templates/study.sh` runs each stage with it (`bash study.sh inputs`,
+  `run`, `check`, `summary`, `report`, `verify`) and stops at the first failure.
 
 ## 2. The ten commands of one run
 
@@ -125,9 +130,11 @@ python scripts/check_outputs.py                 # all runs; --runs <run> for one
   and equals the steps of the hop path; no weighted path has fewer steps; the betweenness table equals the observed
   values of both shuffle tables; the entry shares of a pair sum to 1.
 
-It writes `checks.csv` and ends with status 1 if a check fails. Distances and betweenness are computed a second time,
-with NetworkX, by `check_summary.py` at stage 6, and the table of pairs with and without a path comes from
-`reachability.py` (next section).
+It writes `checks.csv`, and `notes.csv` with what it noticed between runs, into the check folder beside the summary
+folder (`results/gcpaths_check/` in the default layout; a second study file gets a check folder of its own), and
+ends with status 1 if a check fails. Distances and betweenness are computed a second time, with NetworkX, by
+`check_summary.py` at stage 6, and the table of pairs with and without a path comes from `reachability.py` (next
+section).
 
 ## 6. Missing paths, and which runs can be analysed
 
@@ -138,7 +145,8 @@ the target has no edge, or the two lie in different pieces of the graph. `script
 python scripts/reachability.py --results <results dir> --nodes nodes.csv --endpoints endpoints.csv --out reachability.csv
 ```
 
-Read the table before any summary:
+`describe_graphs.py` has already told you at stage 3 which pairs are not connected at all (`inputs.md`, section 7);
+this table confirms it from the outputs and gives the reasons. Read it before any summary:
 
 - **A few missing pairs are normal** when the ends are chain termini and the graphs have no edge between consecutive
   residues: the last residue of a chain can lose all its contacts in a window, or sit in a two-residue piece.

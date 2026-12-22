@@ -4,6 +4,7 @@
     python make_gc_edges.py --edges raw.parquet --kind variance  --column var_d_A2 --out inputs/run1/edges.parquet
     python make_gc_edges.py --edges raw.csv     --kind stiffness --column k_pN_nm --temperature 300 --out ...
     python make_gc_edges.py --edges raw.parquet --kind correlation --column gc    --out ...
+    python make_gc_edges.py --edges raw.csv     --kind stiffness --column k_pN_nm --out ... --verify
 
 gcpaths has two edge lengths: -ln(gc), and 1 for every edge. To use another length, give gc = exp(-length):
 
@@ -29,6 +30,10 @@ them in rising order); no self-loop; no pair twice in a window; every value fini
 --manifest FILE adds a record of the conversion (files with SHA-256, settings, ranges) to a JSON file, for example
 <inputs>/manifest.json. The node table has to list every residue, also those without any edge: this script cannot
 know them.
+
+--verify writes nothing: it reads the table at --out, converts --edges again with the same settings and compares the
+two row by row (the same edges in every window, gc, the length and the value column). Use it to show that an edge
+table that was made earlier, or by other code, holds exactly the edges of the graph set. Exit status 1 if not.
 """
 from __future__ import annotations
 
@@ -111,6 +116,30 @@ def convert(edges, kind, column, kbt=414.1947, divide=1.0, length_name="edge_len
     return t[list(dict.fromkeys(cols))].sort_values(["window", "node_i", "node_j"]).reset_index(drop=True)
 
 
+def verify(made, again, length_name, column):
+    """The differences between an existing table (made) and the conversion repeated now (again), as texts."""
+    key = ["window", "node_i", "node_j"]
+    for col in key + ["gc"]:
+        if col not in made.columns:
+            return [f"the table has no column {col!r}"]
+    m = again.merge(made, on=key, how="outer", suffixes=("", "_made"), indicator=True)
+    found = [f"{int((m._merge == side).sum())} edges are only in {where}" for side, where in
+             (("left_only", "the raw table"), ("right_only", "the table that was made")) if (m._merge == side).any()]
+    if made.duplicated(key).any():
+        found.append(f"{int(made.duplicated(key).sum())} pairs occur twice in a window of the table that was made")
+    both = m[m._merge == "both"]
+    for col in ["gc"] + [c for c in (length_name, column) if c in again.columns and c != "gc"]:
+        if f"{col}_made" not in both.columns:
+            found.append(f"the table that was made has no column {col!r}")
+            continue
+        a, b = both[col].to_numpy(dtype=float), both[f"{col}_made"].to_numpy(dtype=float)
+        off = np.abs(a - b) > 1e-12 * np.abs(a)
+        if off.any():
+            found.append(f"column {col!r} differs on {int(off.sum())} edges (largest relative difference "
+                         f"{float(np.max(np.abs(a - b) / np.abs(a))):.2e})")
+    return found
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--edges", required=True, help="input table: window, node_i, node_j and the value column")
@@ -124,16 +153,27 @@ def main():
     ap.add_argument("--renumber-windows", action="store_true", help="number the windows 0 to K-1 in rising order")
     ap.add_argument("--manifest", help="JSON file to which a record of this conversion is added")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--verify", action="store_true", help="write nothing: compare the table at --out with this conversion")
     a = ap.parse_args()
     if a.kbt is not None and a.temperature is not None:
         sys.exit("give --kbt or --temperature, not both")
     kbt = a.kbt if a.kbt is not None else (KB * a.temperature if a.temperature is not None else 414.1947)
-    if Path(a.out).exists() and not a.overwrite:
-        sys.exit(f"{a.out} exists; give --overwrite to replace it")
+    if Path(a.out).exists() and not (a.overwrite or a.verify):
+        sys.exit(f"{a.out} exists; give --overwrite to replace it, or --verify to compare it with the raw table")
     try:
         t = convert(read(a.edges), a.kind, a.column, kbt, a.divide, a.length_name, a.renumber_windows)
     except ValueError as err:
         sys.exit(f"not written: {err}")
+    if a.verify:
+        if not Path(a.out).is_file():
+            sys.exit(f"--verify: no table {a.out}")
+        found = verify(read(a.out), t, a.length_name, a.column)
+        for line in found:
+            print("DIFFERENT:", line)
+        per_window = t.groupby("window").size()
+        print(f"{a.out}: {'does NOT hold' if found else 'holds'} the {len(t)} edges of {a.edges} in {per_window.size} "
+              f"windows ({per_window.min()} to {per_window.max()} per window) with gc, length and value as converted now")
+        sys.exit(1 if found else 0)
     write(t, a.out)
     per_window = t.groupby("window").size()
     print(f"{len(t)} edges in {per_window.size} windows ({per_window.min()} to {per_window.max()} per window), "

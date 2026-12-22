@@ -3,7 +3,8 @@
 %
 % Everything printed in red, \tofill{...}, is a place to fill in. The skeleton compiles before any table or figure
 % exists: \tablefile and \figurefile print a red note for a file that is not there yet. The report is finished when
-%   grep -n '\\tofill{' report.tex sessions/*.tex        finds only the two helper macros below, and
+%   grep -n '\\tofill{' sessions/*.tex                  finds nothing, the title, date and abstract below are filled,
+%   the compiled text shows no red note, and
 %   grep -n 'undefined\|Overfull' report.log           finds nothing.
 % If the project has its own report template, keep that template and copy only the session files.
 \documentclass[11pt]{article}
@@ -25,6 +26,11 @@
   {\tofill{table \detokenize{#1} not generated yet}}}
 \newcommand{\figurefile}[1]{\IfFileExists{figures/#1.pdf}{\includegraphics[width=\linewidth]{#1}}%
   {\tofill{figure \detokenize{#1} not generated yet}}}
+% The counts of the last check of this report: \checksall, \checkscells, \checkstext, \checksfailed. They are never
+% typed. check_report.py writes them into tables/check_counts.tex; compile after its last run.
+\IfFileExists{tables/check_counts.tex}{\input{tables/check_counts.tex}}{%
+  \def\checksall{\tofill{run check\_report.py}}\def\checkscells{\tofill{run check\_report.py}}%
+  \def\checkstext{\tofill{run check\_report.py}}\def\checksfailed{\tofill{run check\_report.py}}}
 
 \title{\tofill{title of the study}}
 \author{}

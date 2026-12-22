@@ -33,9 +33,13 @@ study.json, block "report" (all optional; see summarize.py for the rest of the f
   "view"            {"left": [chains], "right": [chains]}: which chains lie left and right in the maps
   "map_right"       the same for the maps of each run, as the package tool takes it: "A,B>C,D" (target groups)
   "map_color_column"  column of nodes.csv that colours the residues in the maps of each run (default: part)
-  "map_traces"      false: residues as dots instead of chain traces, when the positions are a schematic layout
+  "map_traces"      true: the residues of a chain are joined to a trace; false: residues as dots. Default: decided
+                    from the positions. A trace is drawn when residues that follow each other in a chain lie as
+                    close as residues in contact (90th percentiles), as in a structure and not in a schematic layout
   "names"           words of this study: {"sources": "...", "targets": "...", "inside": name of the target region,
-                    "outside": name of the rest, "weight": word for the weighted length, "weakest": "weakest"}
+                    "outside": name of the rest, "weight": word for the weighted length, "weakest": "weakest",
+                    "inside_residue", "outside_residue": heads of the two residue columns of the first crossings
+                    (default: "<inside> residue", "<outside> residue")}
   "length_decimals" decimals of a path length (default 3)
   "tex"             {text: LaTeX} replacements made before the standard ones (Greek letters, dashes, percent)
   "chain_colors"    {chain: colour} for the maps
@@ -117,8 +121,10 @@ class Study:
         names = rep.get("names", {})
         self.sources, self.targets = names.get("sources", "sources"), names.get("targets", "targets")
         self.inside, self.outside = names.get("inside", "the target region"), names.get("outside", "the rest")
-        self.inside_residue = f"{names['inside']} residue" if "inside" in names else "Residue in the target region"
-        self.outside_residue = f"{names['outside']} residue" if "outside" in names else "Residue outside it"
+        self.inside_residue = names.get("inside_residue") or (
+            f"{names['inside']} residue" if "inside" in names else "Residue in the target region")
+        self.outside_residue = names.get("outside_residue") or (
+            f"{names['outside']} residue" if "outside" in names else "Residue outside it")
         self.weight, self.weakest = names.get("weight", "weighted"), names.get("weakest", "weakest")
         self.nd = int(rep.get("length_decimals", 3))
         self.tex = rep.get("tex", {})
@@ -365,9 +371,14 @@ def length_table(D):
             row[f"K at the median d{ku}"] = stiff(r.K_d_median)
             row[f"K at the window medians{ku}"] = span(r.K_d_window_median_max, r.K_d_window_median_min, stiff)
         rows.append(row)
-        if c in S.multi:
-            rows.append({**{k: "" for k in row}, "Condition": S.range_row(c),
-                         "Pairs with a path (%)": span(r.share_with_path_run_min, r.share_with_path_run_max)})
+        if c in S.multi:                                       # the smallest and the largest of its runs
+            m = p[(p.level == "run") & (p.group == "all") & p.run.isin(S.cond_runs[c])].d_median
+            wide = {**{k: "" for k in row}, "Condition": S.range_row(c),
+                    "Pairs with a path (%)": span(r.share_with_path_run_min, r.share_with_path_run_max),
+                    f"Median d{u}": span(m.min(), m.max(), num, nd=S.nd)}
+            if S.kbt:
+                wide[f"K at the median d{ku}"] = span(S.kbt / m.max(), S.kbt / m.min(), stiff)
+            rows.append(wide)
     f = pd.DataFrame(rows)
     d = rf"Path length $d${tex(u)}"
     cols = [("", "Condition"), ("", "Runs"), ("", "Windows"), ("Pairs with", r"a path (\%)"), (d, "Median"),
@@ -523,7 +534,7 @@ def changes_table(D):
             body.append(r"\addlinespace")
         body.append(rf"\multicolumn{{{ncol}}}{{l}}{{\emph{{{cap(k)}}}}} \\")
         for r in g.itertuples():
-            row = {"Group": k, "Residue": r.residue, f"{cap(ref)} (%)": pc(r.b_ref),
+            row = {"Group": k, "Residue": r.residue, f"{ref} (%)": pc(r.b_ref),
                    "Range of the runs (%)": span(r.ref_run_min, r.ref_run_max)}
             cells = [tex(r.residue), pc(r.b_ref), tex(span(r.ref_run_min, r.ref_run_max))]
             for c in others:
@@ -539,7 +550,7 @@ def changes_table(D):
             rows.append(row)
             body.append(r"\quad " + " & ".join(cells) + r" \\")
     f = pd.DataFrame(rows)
-    cols = [("", "Residue"), (rf"{tex(cap(ref))} (\%)", "Mean"), (rf"{tex(cap(ref))} (\%)", "Range of the runs")] + \
+    cols = [("", "Residue"), (rf"{tex(ref)} (\%)", "Mean"), (rf"{tex(ref)} (\%)", "Range of the runs")] + \
            [(r"Other condition (\%)", tex(c)) for c in others] + ([("", r"$\rho$")] if has_rho else []) + [("", "Hop")]
     return Table("paths_changes", "l" + "r" * (ncol - 2) + "c", head_rows(cols), body, f)
 
@@ -957,7 +968,9 @@ def router_region_figure(D):
         ax.text(x0, -3.2, "(a) residues in a router set", ha="left", va="bottom", fontsize=FS, color=INK)
         ax2 = fig.add_axes([0.01 + (w + gap_in) / width, 1 - (head + n_reg * ROW_IN) / H, w / width, n_reg * ROW_IN / H])
         region_panel(ax2, order, W, x0, inch)
-        ax2.text(x0, -3.2, "(b) domains and named regions", ha="left", va="bottom", fontsize=FS, color=INK)
+        named = (order.kind == "named region").any()
+        ax2.text(x0, -3.2, "(b) domains and named regions" if named else "(b) domains", ha="left", va="bottom",
+                 fontsize=FS, color=INK)
         cax = fig.add_axes([0.35, 0.42 / H, 0.3, 0.1 / H])
         cb = fig.colorbar(plt.cm.ScalarMappable(cmap=CMAP, norm=plt.Normalize(0, 100)), cax=cax, orientation="horizontal")
         cb.set_label("share of the optimal paths (%)", fontsize=FS - 1, color=INK2)
@@ -993,17 +1006,36 @@ def projection():
     return pd.DataFrame({"u": Y @ right, "v": Y @ up, "chain": chain}, index=np.arange(len(nodes)))
 
 
+def position_facts():
+    """Distances in the table of positions, and whether the residues of a chain are joined in the maps.
+    contact: between the two residues of every contact of the first run; follow: between residues that follow each
+    other in a chain of nodes.csv. In a structure the second are as close as the first; in a schematic layout they
+    are not, and a trace would cross the picture. "map_traces" of the study file overrides the decision."""
+    if not hasattr(S, "_layout"):
+        xyz = pd.read_csv(S.positions).set_index("node").sort_index()
+        nodes = node_table()
+        X = xyz.loc[np.arange(len(nodes)), ["x", "y", "z"]].to_numpy(dtype=float)
+        chain = chain_of(nodes).to_numpy()
+        e = pd.read_parquet(S.inputs / S.runs[0] / "edges.parquet", columns=["node_i", "node_j"]).drop_duplicates()
+        contact = np.linalg.norm(X[e.node_i.to_numpy()] - X[e.node_j.to_numpy()], axis=1)
+        nxt = np.flatnonzero(chain[1:] == chain[:-1])
+        follow = np.linalg.norm(X[nxt + 1] - X[nxt], axis=1)
+        like = bool(len(follow) and len(contact) and np.percentile(follow, 90) <= np.percentile(contact, 90))
+        S._layout = (contact, follow, bool(S.rep["map_traces"]) if "map_traces" in S.rep else like)
+    return S._layout
+
+
 def chain_colour(P):
     chains = list(dict.fromkeys(P.chain))
     return {c: S.chain_colors.get(c, PALETTE[i % len(PALETTE)]) for i, c in enumerate(chains)}
 
 
 def draw_trace(ax, P, alpha=0.35):
-    """The residues of every chain joined in the order of nodes.csv; as dots with "map_traces": false, for positions
-    in which neighbours in the sequence are not neighbours in space (a schematic layout)."""
+    """The residues of every chain joined in the order of nodes.csv, or as dots: see position_facts()."""
+    traces = position_facts()[2]
     for c, colour in chain_colour(P).items():
         s = P[P.chain == c].sort_index()
-        if S.rep.get("map_traces", True):
+        if traces:
             ax.plot(s.u, s.v, color=colour, lw=1.0, alpha=alpha, zorder=1, solid_capstyle="round")
         else:
             ax.plot(s.u, s.v, ls="", marker="o", ms=2.2, mfc=colour, mec="none", alpha=min(1.0, alpha + 0.3), zorder=1)
@@ -1366,6 +1398,7 @@ def package_maps():
     pd.DataFrame(rows).to_csv(work / "runs.csv", index=False)
     env = dict(os.environ, PYTHONPATH=str(clone / "src"), PYTHONNOUSERSITE="1", PYTHONDONTWRITEBYTECODE="1",
                OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1", MPLBACKEND="Agg")
+    env.setdefault("SOURCE_DATE_EPOCH", "0")                   # matplotlib then writes this as the creation date
     column = S.rep.get("map_color_column", "part")             # the residues are coloured by this column of nodes.csv
     nodes = pd.read_csv(rows[0]["nodes"], keep_default_na=False, dtype=str)
     labels = list(dict.fromkeys(nodes[column])) if column in nodes.columns else []
@@ -1604,6 +1637,22 @@ def facts_contacts(D):
                 number(sec, f"{col}, {r.level} {who}", float(getattr(r, col)), "", src + "other_comparison.csv")
 
 
+def facts_positions():
+    """Distances in the table of positions and the decision on traces: for the caption of the maps."""
+    contact, follow, traces = position_facts()
+    said = []
+    for what, d in (("residues in contact (first run)", contact), ("residues that follow each other in a chain", follow)):
+        if len(d):
+            for name, value in (("smallest", d.min()), ("90th percentile", np.percentile(d, 90)), ("largest", d.max())):
+                number("paths", f"positions: distance between {what}, {name}", float(value), "units of the positions",
+                       "positions and the edge table of the first run")
+            said.append(f"{what} lie {d.min():.3g} to {d.max():.3g} apart")
+    number("paths", "positions: chains drawn as traces (1) or residues as dots (0)", int(traces), "",
+           '"map_traces" of the study file' if "map_traces" in S.rep else "decided from the two 90th percentiles")
+    print("positions: " + "; ".join(said) + (": chains as traces" if traces else ": residues as dots"),
+          '("map_traces" of the study file)' if "map_traces" in S.rep else '(set "map_traces" to decide yourself)')
+
+
 # ------------------------------------------------------------------------------------- main
 def save(fig, name):
     # no creation date in the file: the same figure gives the same file in every run
@@ -1623,7 +1672,8 @@ def main():
         if d == S.results or S.results in d.parents:
             raise SystemExit(f"the folder {d} lies inside the folder of the package outputs {S.results}; name another "
                              'folder in the block "report" of the study file')
-        d.mkdir(parents=True, exist_ok=True)
+        if not (args.no_figures and d == S.figures):
+            d.mkdir(parents=True, exist_ok=True)
     D = load()
     pd.set_option("display.width", 250, "display.max_columns", 40, "display.max_colwidth", 60, "display.max_rows", 200)
     for t in all_tables(D):
@@ -1642,6 +1692,8 @@ def main():
             print("the repository of the package was not found (GCPATHS_CLONE): the maps of each run are left out")
     facts_paths(D)
     facts_contacts(D)
+    if S.positions is not None:
+        facts_positions()
     n = pd.DataFrame(NUMBERS)
     for sec, t in n.groupby("section", sort=False):
         t.drop(columns="section").to_csv(S.numbers / f"{sec}_numbers.csv", index=False)

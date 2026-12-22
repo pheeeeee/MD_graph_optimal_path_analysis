@@ -1,7 +1,7 @@
 # Adapting to the data
 
 The scripts and the report skeleton take any system. What changes with the data is which parts apply, and what the
-report may say. Find your case in each of the five lists below before you write the plan.
+report may say. Find your case in each of the lists below before you write the plan.
 
 ## Contents
 
@@ -110,6 +110,23 @@ runs to conditions; the tables follow.
   two graph sets have the same edges.
 - **A mutant against the wild type**, with the same residues but one changed: one study, two conditions; the residue
   keeps its node, and its name in the tables is that of the node table. Say in the report which residue differs.
+- **A second set of classes for the stratified shuffle.** `part` stands in `nodes.csv`, and every manifest records
+  the hash of that file, so a second choice is a second study file beside the first:
+  1. a second folder of input tables: a copy of the first, in which `nodes.csv` is written again with the other
+     `part` (`make_node_tables.py ... --part <column> --out data/gcpaths_inputs_b --overwrite`);
+  2. a second study file, `study_b.json`, with its own `inputs`, `results` and `summary`, and in the block `report`
+     its own `tables`, `figures` and `numbers`;
+  3. all ten commands again for every run (`CONFIG=study_b.json bash study.sh run all`): only the outputs of
+     `shuffle_stratified` differ, but every manifest has to belong to its own input tables;
+  4. the checks, the summary, `report.py --no-figures` and `check_report.py --text-checks
+     report/text_checks_b.py`, each with `--config study_b.json`. The check folder is named after the summary
+     folder, so the two sets do not overwrite each other;
+  5. in the report, the three shuffle tables of the second set beside those of the first
+     (`\input{tables_b/contacts_shuffle_pairs}`), and the audit with both result tables of the check
+     (`--checked results/report/check_report.csv results/report_b/check_report.csv`, and `--extra` with the
+     tables of the second set). The counts of the second check are in `tables_b/check_counts.tex` under the same
+     macro names: print them inside a group, `{\input{tables_b/check_counts.tex}\checksall}`.
+  Decide the classes at stage 3 and this is rarely needed (`inputs.md`, section 3).
 
 ## 7. What the scripts leave out, and when
 

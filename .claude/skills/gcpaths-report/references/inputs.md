@@ -41,6 +41,21 @@ columns. Write more than the minimum, because the tables of the report need name
 **`<inputs>/endpoints.csv`**: `node`, `role` (`source` or `target`), `group` (for targets), `name`. Sources first, each
 role in node order; the row order sets the order of the outputs.
 
+`scripts/make_node_tables.py` writes both tables from a table of the residues (one row per residue in the node
+numbering of the edge tables, with the chain, the residue number and, if known, the residue type and the domain)
+and the two end sets as residue ranges:
+
+```bash
+python scripts/make_node_tables.py --residues residues.csv --sources "A:1-3,B:1-3" \
+       --targets "S:7-8,T:7-8,U:7-8,V:7-8" --target-region "S,T,U,V" --out data/gcpaths_inputs
+```
+
+It checks the selections (every item selects a residue, no residue is a source and a target, the sources lie
+outside the target region and the targets inside) and prints the residues it chose: compare the names with what
+you meant. `--part`, `--domain`, `--module` and `--group` take the labels from columns of the residue table
+(section 3). If the residues come in another form (a structure file, a topology), make the residue table from it
+first; the row order must be the node numbering of whoever built the graphs.
+
 The scripts of this skill read one `nodes.csv` and one `endpoints.csv` for all runs of a study. Runs whose residues
 differ are separate studies (`adapting.md`, section 6).
 
@@ -103,7 +118,9 @@ python scripts/make_gc_edges.py --edges raw.parquet --kind correlation --column 
 It writes `window, node_i, node_j` as whole numbers, `gc`, the length the package gets as `edge_length` (not for a
 correlation), and the value column unchanged. It stops, and writes nothing, on a self-loop, a pair given twice, a
 value that is not positive, windows that are not numbered 0 to K−1 (`--renumber-windows` renumbers them), or a `gc`
-outside (0, 1). `--manifest <inputs>/manifest.json` records the conversion.
+outside (0, 1). `--manifest <inputs>/manifest.json` records the conversion. With `--verify` it writes nothing and
+compares an existing table at `--out` with the raw table, row by row: use it to show that the edge tables hold
+exactly the edges of the graph set.
 
 When the graphs live in a store with its own layout (several files per run, an index of runs), write a small reader
 that produces the same table, and keep the checks.
@@ -114,10 +131,10 @@ Three columns of `nodes.csv` steer three analyses of the package. Decide them on
 first run**: the package records the hash of `nodes.csv` in every manifest, and the output check fails if the file
 changes afterwards.
 
-- **`part`** (stratified shuffle): edges whose two nodes have the same part are shuffled among themselves, and so are
-  the edges between different parts. Default: the chain. The point of the stratified shuffle is to ask whether a
-  result survives when the largest known difference in weight is kept; edges within a chain and edges between
-  chains usually differ most. No empty value.
+- **`part`** (stratified shuffle): the package forms two classes of edges, those whose two residues have the same
+  part and those between different parts, and shuffles the weights inside each class. The point is to ask whether
+  a result survives when the largest known difference in weight is kept. Default: the chain. Whether the chain is
+  that difference in your graphs is a question for the data, answered below. No empty value.
 - **`domain`** (routes, region shares): the structural domain of the residue, at the level you want to describe a
   route with ("V domain of the β chain > C domain of the β chain > chain γ"). Chains that are one domain keep their
   chain name. No empty value.
@@ -125,11 +142,32 @@ changes afterwards.
   normally the chain; empty for all other residues. The entry shares of a pair then sum to 1 over the modules. Leave
   the column out when sources and targets lie in the same part (`adapting.md`, section 4).
 
+**Decide `part` from the weights, before the first run.** When several chains form one folded unit (the two chains
+of a heterodimer, the subunits of one module), the edges between those chains are as stiff as the edges inside
+them, and the soft edges are the interfaces between the units. With `part` = chain the class "between parts" then
+mixes both kinds, and the stratified shuffle can say the same as the plain one. `scripts/describe_graphs.py` (section
+7) shows it: for every grouping of the residues that the tables hold (`part`, the chain, `domain`, and `class` of
+the label table) it gives the median length of the edges inside a group and between groups, and `explained`, the
+share of the variance of ln(length) that these two classes explain.
+
+- Put the groupings you want to compare into the label table first: the chain is there already; add as `class`
+  the units a path travels through (the part with the sources, each unit in between, the part with the targets).
+- Take as `part` the grouping with the largest `explained`. If two are close, keep the chain: it is the choice
+  that assumes least. The script prints a note when another grouping explains at least twice as much as `part`, and at least 0.05 more.
+- Write the table and the choice into the plan. A grouping of your own is an assumption: say so in the report,
+  where the stratified shuffle is defined.
+- If the choice is not clear, or a conclusion of the shuffle section would depend on it, run the second choice as
+  well and report both (`adapting.md`, section 6, "A second set of classes").
+- If no grouping explains more than about 0.01, the two classes do not differ. Keep the chain, and say in the
+  report that the stratified shuffle could not test more than the plain one.
+
 Labels that only the summary and the report use go into a **label table**, so that they can change without touching
 `nodes.csv`: a CSV with one row per residue in the order of `nodes.csv`, named in `study.json` (`"labels"`), with
 `node` and any of
 
-- `class`: the class of the residue for the classes of edges (`summary-tables.md`, section 4; default: `part`);
+- `class`: the class of the residue for the classes of edges (`summary-tables.md`, section 4; default: `part`).
+  With more than about four classes the tables by class of edge have too many columns to read: group the chains
+  into the units a path travels through. That grouping is your assumption; record it in the plan;
 - `region`: the named region of the residue (a loop, a strand), empty where it has none;
 - `region_source`: the publication or numbering scheme that defines that name;
 - `chain`, `node_id`: if the report should print other names than `nodes.csv` holds.
@@ -198,6 +236,24 @@ python scripts/check_outputs.py --inputs-only
 It also compares the runs with each other: two runs with the same edge table are an error, and it prints a note
 when most contacts of two runs carry the same weight to the last digit, which independent simulations do not do.
 
-What the script cannot check, and you must: that the rows equal the edges of the graph set for that run (compare
-counts per window with the store), that the node table lists every residue of the system, and that each end residue
-is the residue you meant (compare names, not only numbers).
+Then look at the graphs themselves, still before any run:
+
+```bash
+python scripts/describe_graphs.py
+```
+
+It writes five small tables into the check folder and prints its notes:
+
+- `graph_runs.csv`: per run the windows, edges and contacts, residues without an edge, the pairs of a source and a
+  target that are connected at all, the range of the edge length, and a value that repeats;
+- `graph_classes.csv`, `graph_groups.csv`: the edges inside and between the groups of every grouping (section 3);
+- `graph_pairs.csv`: every pair of runs: the same contacts? the same weights?
+- `graph_notes.csv`: what needs a sentence in the plan and in the report.
+
+`pitfalls.md` ("What the graphs themselves tell you") says what to do with each kind of note. The numbers of these
+tables are also the numbers for the paragraph of the report that describes the data.
+
+What the scripts cannot check, and you must: that the rows equal the edges of the graph set for that run
+(`make_gc_edges.py --verify` does it for a plain edge table; with a store of another layout compare the counts per
+window with the store), that the node table lists every residue of the system, and that each end residue is the
+residue you meant (compare names, not only numbers).

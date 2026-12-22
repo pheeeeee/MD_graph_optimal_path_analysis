@@ -142,15 +142,19 @@ which names the runs and their conditions:
 
 ```bash
 S=.claude/skills/gcpaths-report/scripts
+python $S/make_node_tables.py --residues residues.csv --sources "A:1-3" --targets "S:7-8" --out data/gcpaths_inputs
 python $S/make_gc_edges.py --edges raw.csv --kind stiffness --column k_pN_nm --out data/gcpaths_inputs/run1/edges.parquet
+python $S/describe_graphs.py                                       # the graphs in numbers, before any run
 bash   $S/run_all.sh run1 data/gcpaths_inputs results/gcpaths      # the ten commands of one run
 python $S/check_outputs.py                                         # input tables, manifests, consistency
 python $S/summarize.py && python $S/check_summary.py               # summary tables, and the paths again with NetworkX
 python $S/report.py                                                # tables, figures and numbers of the report
 python $S/check_report.py                                          # every table cell again from the package outputs
+python $S/test_the_check.py                                        # values changed on purpose have to be caught
 ```
 
-The folder also holds LaTeX skeletons of the report sections and test cases for the skill itself.
+The folder also holds an environment file and a driver with one command per stage, LaTeX skeletons of the report
+sections, and test cases for the skill itself.
 
 ## Reproducibility
 

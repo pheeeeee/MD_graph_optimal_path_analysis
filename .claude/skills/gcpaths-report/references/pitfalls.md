@@ -1,7 +1,7 @@
 # Pitfalls
 
 What went wrong, or nearly did, when this workflow was carried out. Each entry says what to do instead. Read the
-first two parts before stage 3, the third before stage 6, the rest before stage 8.
+first three parts before stage 3, the fourth before stage 6, the rest before stage 8.
 
 ## Inputs and runs
 
@@ -21,9 +21,6 @@ first two parts before stage 3, the third before stage 6, the rest before stage 
   `make_gc_edges.py` writes integers; a reader of your own has to.
 - **Residues without an edge.** The node table lists every residue of the system. Taking the largest node number of
   an edge table as N loses the residues that never have an edge.
-- **Runs that agree too well.** Two independent simulations do not give the same weight to the last digit on most
-  contacts. `check_outputs.py` prints a note when two runs do. Find out why (a copy, a run derived from another)
-  before the runs are compared, and say in the report what you found.
 - **A file system that counts files.** Thousands of small output files can exhaust a file-count quota before the
   size quota. Check before a large job.
 - **A warning that is not an error.** `gcpaths knockout` prints `RuntimeWarning: invalid value encountered in
@@ -36,6 +33,40 @@ first two parts before stage 3, the third before stage 6, the rest before stage 
 - **An output folder inside the package outputs.** If a folder for summaries, tables or numbers resolves into the
   folder of the package outputs (through a symbolic link, or because both were named `results`), files land among
   the primary data. The scripts refuse; keep the layout of `templates/README.md`.
+
+## What the graphs themselves tell you
+
+`describe_graphs.py` prints a note for each of the properties below (stage 3, before the first run). A note is not a
+failed check. It is a property of the graph set that changes what the report may say. Each one gets a line in the
+plan, a sentence where the report describes the data, an item under Limits when it limits a comparison, and a place
+in the final message when it touches what the user believes about their data.
+
+- **Runs that agree too well** (`same weights`). Two independent simulations do not give the same weight to the
+  last digit on most contacts. Find out what differs: the edges that differ are few, so list them and look where
+  they lie. Usual causes are a file copied under a second name and a run built from another by changing some
+  contacts.
+  - *Identical tables* are an error; `check_outputs.py` fails. Do not go on with both.
+  - *Nearly identical tables*: keep the run under the condition the user gave it, because the labels are theirs,
+    and do not count it as a replica. The scripts still treat it as a run, so the text has to carry this: say
+    wherever conditions are compared that the two runs are not independent, give the number of weights that differ
+    and where they lie, say what the other runs of the condition show without it, and never present the agreement
+    of the two runs as a confirmation. Put it first in the final message, with the question to the user. It is not
+    a reason to stop: the analysis is the same either way, and a rerun without the run is cheap.
+- **One list of contacts for all runs** (`same contacts`). The contacts were fixed when the graphs were built, from
+  a reference structure or a list. Then nothing in the study can show contacts that change between runs or
+  conditions, and the hop graph is one graph for all runs: what the comparison with the hop graph says about one
+  run it says about all, and the column "also with the hop length" of the table of changes stays empty by
+  construction. Say it once where the data are described, and under Limits.
+- **A value that repeats** (`repeated length`, `few lengths`). Weights measured in a simulation do not repeat. One
+  value on many edges at an end of the range is a limit that was set when the graphs were built: the true weights
+  lie beyond it, and the report says so. Weights rounded to few digits repeat everywhere and make optimal paths
+  tie; `summarize.py` then stops (`adapting.md`, section 5).
+- **Ends that are not connected** (`ends apart`, `no edge`, `no path`). The notes say before the runs which pairs
+  will have no path, and whether a window has none at all. What to do is in the next part.
+- **Classes that do not separate the weights** (`classes`). The stratified shuffle keeps the difference between the
+  edges inside a `part` and the edges between parts. If the two do not differ, or another grouping of the residues
+  separates the weights better, the test says little. Decide `part` with the table of the script before the first
+  run (`inputs.md`, section 3).
 
 ## Missing paths
 

@@ -3,7 +3,7 @@
 
     python audit_numbers.py --tex report/sessions/01_paths.tex report/sessions/02_contacts.tex \
            --values results/report [--allow 4 5 20 100 1000] [--extra other.csv ...] \
-           [--checked results/report/check_report.csv]
+           [--checked results/report/check_report.csv ...]
 
 For each number in the LaTeX files (generated tables are read from --values, not from the .tex) the script looks for
 the same number among
@@ -14,10 +14,11 @@ the same number among
 Files named check*.csv are not read: the result table of a check holds the typed numbers themselves.
 It prints the numbers it cannot find, with file and line, and exits with status 1 if there are any.
 
-With --checked it makes a second pass: every number of the text must also be among the expected values of the
-check of the report (column `expected` of check_report.csv: the table cells as shown and the numbers typed into
-report/text_checks.py). A number that the first pass finds and the second does not exists in a file but was never
-checked: type it into the text checks.
+With --checked (one or more result tables of check_report.py) it makes a second pass: every number of the text
+must also be among the expected values of the checks that passed (column `expected`: the table cells as shown and
+the numbers typed into report/text_checks.py). A number that the first pass finds and the second does not exists in
+a file but was never checked: type it into the text checks. A number that a passed check expects also counts as
+found in the first pass, so a constant with a text check of its own needs no --allow.
 
 This is a weak check. A wrong number passes if the same digits occur anywhere in the generated files, and a number
 written as a word ("two thirds", "five of the six windows") is not seen at all. It catches a number that was typed
@@ -78,13 +79,19 @@ def main():
     ap.add_argument("--values", required=True, help="folder with the generated CSV files")
     ap.add_argument("--extra", nargs="*", default=[], help="further CSV files")
     ap.add_argument("--allow", nargs="*", default=[], help="numbers that are not results")
-    ap.add_argument("--checked", help="check_report.csv: also require every number among its expected values")
+    ap.add_argument("--checked", nargs="+", default=[],
+                    help="check_report.csv (one or more): also require every number among the expected values of "
+                         "the checks that passed")
     a = ap.parse_args()
 
     files = sorted(f for f in Path(a.values).glob("*.csv") if not f.name.startswith("check")) + [Path(f) for f in a.extra]
     if not files:
         sys.exit(f"no CSV file in {a.values}")
-    pool = pool_from(files) | {norm(x) for x in a.allow}
+    typed = {norm(x) for x in a.allow}
+    for f in a.checked:
+        t = pd.read_csv(f, dtype=str, keep_default_na=False)
+        typed |= {norm(m) for v in t.expected[t.passed.str.lower() == "true"] for m in numbers_in(v)}
+    pool = pool_from(files) | typed
     bad = 0
     for tex in a.tex:
         for k, line in enumerate(Path(tex).read_text().split("\n"), 1):
@@ -97,8 +104,6 @@ def main():
     print(f"numbers not found: {bad} (looked up in {len(files)} files)")
     unchecked = 0
     if a.checked:
-        expected = pd.read_csv(a.checked, dtype=str, keep_default_na=False)["expected"]
-        typed = {norm(m) for v in expected for m in numbers_in(v)} | {norm(x) for x in a.allow}
         for tex in a.tex:
             for k, line in enumerate(Path(tex).read_text().split("\n"), 1):
                 if line.lstrip().startswith("%"):

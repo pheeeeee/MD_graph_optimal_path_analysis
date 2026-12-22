@@ -59,8 +59,10 @@ Three numbers describe how far one router share is concentrated on few residues:
 random permutation. The contacts and the set of values stay; which contact carries which value is random.
 \begin{itemize}
   \item \emph{Plain shuffle}: one permutation over all edges of the window.
-  \item \emph{Stratified shuffle}: \tofill{the classes, for example: the edges within one chain are permuted among
-    themselves, and so are the edges between two chains}.
+  \item \emph{Stratified shuffle}: the edges whose two residues lie in the same part are permuted among
+    themselves, and so are the edges between two parts. \tofill{What a part is here (the chain, or which grouping
+    of chains) and why: the median length of the edges inside a part and between parts, and the share of the
+    variance of the logarithm of the length that the two classes explain (graph\_classes.csv).}
   \item Each window is shuffled $M = 1{,}000$ times in each of the two ways. $B^{(m)}(v)$ is the router share of
     the run in shuffle $m$: the mean, over its windows, of the router share in the $m$-th shuffle of each window.
   \item For a residue, with $\bar B(v)$ and $\mathrm{SD}(v)$ the mean and the standard deviation of the
@@ -251,8 +253,9 @@ The limits of Section~\ref{sec:paths_limits} apply here as well. In addition:
 \begin{itemize}
   \item \textbf{What the shuffle tests.} A shuffle asks whether a result differs from that of a random
     assignment of the observed values to the observed contacts. It keeps the contacts fixed, and the stratified
-    shuffle knows only \tofill{number} classes of edges. A residue above the shuffles is not shown to be
-    functionally important.
+    shuffle knows only two classes of edges, inside a part and between parts. \tofill{If the classes were chosen
+    among several groupings, or a second choice was run: what changes with the choice.} A residue above the
+    shuffles is not shown to be functionally important.
   \item \textbf{No correction.} The $p$-values are per residue or per pair. \tofill{With the number of residues in a
     router set, how many with $p_{\mathrm{high}} \le 0.05$ are expected by chance if the residues were
     independent}, which they are not: residues on the same path share their shares.

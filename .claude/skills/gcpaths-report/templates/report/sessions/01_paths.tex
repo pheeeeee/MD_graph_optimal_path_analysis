@@ -31,7 +31,9 @@ Section~\ref{sec:paths_limits} lists what limits the reading.
 \paragraph{Runs and conditions.} The section uses \tofill{n} of the \tofill{N} runs: \tofill{which runs}. They form
 \tofill{number} conditions: \tofill{each condition with its number of runs}. Every run has \tofill{K} windows, which
 gives \tofill{number} window graphs. $w$ denotes one window of one run, $E_w$ its edge set and $s^2_{ij}(w)$ the
-variance of \tofill{the distance that was measured} of its edge $\{i, j\}$.
+variance of \tofill{the distance that was measured} of its edge $\{i, j\}$. \tofill{The graphs in numbers, from
+graph\_runs.csv of describe\_graphs.py: edges per window, distinct contacts, range of the weights. And what that
+script noted about the graph set: runs that share weights, one list of contacts for all runs, a value that repeats.}
 
 % Only if runs are left out. Give the numbers that show why (see references/running.md, section 6).
 \tofill{The runs that are not analysed, and why: which contacts are lost in them, with the counts per window, against
@@ -355,18 +357,21 @@ the busiest first crossings.
 \subsection{Routers that change with \tofill{the condition}}
 \label{sec:paths_changes}
 
-\tofill{Each of the other conditions is one run.} A router share in such a condition is therefore compared with the
+% The rule is the same for another condition with one run and with several runs. Say which you have.
+\tofill{How many runs each of the other conditions has.} A router share in another condition is compared with the
 runs of the reference condition. Let $b_0(v)$ be the reference value of $B(v)$, the mean of the reference runs,
-$b_c(v)$ the value of the run of condition $c$, and $\Delta_c(v) = b_c(v) - b_0(v)$.
+$b_c(v)$ the value of condition $c$ (the value of its run, or the mean of its runs), and
+$\Delta_c(v) = b_c(v) - b_0(v)$.
 \begin{itemize}
-  \item \emph{Change} at $c$: $\lvert \Delta_c(v) \rvert \ge 10$ percentage points, and $b_c(v)$ lies above the
-    largest (a gain) or below the smallest (a loss) of the reference run values.
-  \item \emph{Consistent} change at $c$: in addition, each window value of the run at $c$ lies above the
+  \item \emph{Change} at $c$: $\lvert \Delta_c(v) \rvert \ge 10$ percentage points, and the value of every run of
+    $c$ lies above the largest (a gain) or below the smallest (a loss) of the reference run values.
+  \item \emph{Consistent} change at $c$: in addition, every window value of the runs of $c$ lies above the
     largest, or below the smallest, of the reference window values.
   \item \tofill{Only if the conditions are ordered: $\rho(v)$, the Spearman rank correlation of the condition values
     with the order. It describes; with few conditions it can take few values.}
 \end{itemize}
-Table~\ref{tab:paths_changes} lists the residues, other than end residues, with a change in two or more conditions.
+Table~\ref{tab:paths_changes} lists the residues, other than end residues, with a change in
+\tofill{two or more conditions; with a single other condition: in that condition}.
 \begin{itemize}
   \item \tofill{How many residues are listed; how many gain, how many lose; in how many conditions.}
   \item \tofill{Which of them are also listed when the same rule is applied to the hop graph: those changes are
@@ -375,7 +380,8 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
 
 \begin{table}[htbp]
   \centering
-  \caption{Residues whose router share changes in two or more conditions. Values: router share $B$ in percent.
+  \caption{Residues whose router share changes in \tofill{two or more conditions, or: the other condition}.
+    Values: router share $B$ in percent.
     Bold: change in this condition (rule in the text); $^*$: consistent change. \tofill{$\rho$: Spearman correlation
     of the condition values with their order.} Hop, $\dagger$: the residue is also listed when the same rule is
     applied to the hop graph. Within each group the residues are in the order of their largest
@@ -389,9 +395,14 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
 
 % Keep the items that apply, with the numbers of this study; add what is special about it.
 \begin{itemize}
-  \item \textbf{One run per condition.} \tofill{Which values are the value of one simulation. How much the
-    replicas of the reference condition differ, with one example.} A difference between two conditions cannot be
-    separated from a difference between two runs.
+  \item \textbf{Runs per condition.} \tofill{Which values are the value of one simulation and which are means of
+    how many. How much the replicas differ, with one example.} \tofill{With one run in a condition:} a difference
+    between two conditions cannot be separated from a difference between two runs. \tofill{With replicas on both
+    sides:} a difference is judged against the spread of the replicas and comes with no significance level.
+  \item \textbf{The graph set.} \tofill{Only what describe\_graphs.py noted, with its numbers and what it limits.
+    Two runs that share most of their weights are not two simulations, and their agreement confirms nothing. With
+    one list of contacts for all runs, nothing here can show contacts that change. A weight that repeats at an end
+    of its range is a limit of the construction, and the true values lie beyond it.}
   \item \textbf{Window duration.} \tofill{The durations of the windows in each kind of run.} A variance taken over
     a longer window contains slower changes of the distance, so the path lengths of different runs are not on one
     scale. A share of paths does not change when all variances of a window are multiplied by one factor, but it
@@ -410,8 +421,8 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
     along which a force is carried.
   \item \textbf{Shared ranks.} Residues with equal shares share a rank, and the order in which they are listed
     within a rank has no meaning.
-  \item \textbf{Thresholds.} The 10 percentage points and the two conditions of Section~\ref{sec:paths_changes} are
-    conventions. Other values give another list.
+  \item \textbf{Thresholds.} The 10 percentage points \tofill{and the two conditions} of
+    Section~\ref{sec:paths_changes} are conventions. Other values give another list.
   \item \textbf{No test.} The pairs of a window share residues and edges, and the windows of a run follow each
     other in time. No difference in this section comes with a significance level.
 \end{itemize}
@@ -426,6 +437,9 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
     \tofill{the script that wrote the input tables}. Runs: \nolinkurl{run_all.sh}, the ten commands of every run.
     Results: \nolinkurl{results/gcpaths/}, one folder per run. Inputs and outputs were checked with
     \nolinkurl{check_outputs.py}: \tofill{number of checks, outcome}.
+    % The counts of this and of the next two items are numbers of the text: give each a line in text_checks.py that
+    % counts the rows of its check table, for example
+    %   chk("checks of inputs and outputs", len(pd.read_csv(ROOT / "results/gcpaths_check/checks.csv")), "615")
   \item Summary tables: \nolinkurl{summarize.py} writes the tables of \nolinkurl{results/gcpaths_summary/} and
     makes \tofill{number} checks on them, \tofill{outcome}.
   \item Independent check: \nolinkurl{check_summary.py} computes the optimal paths again from the edge tables,
@@ -434,6 +448,8 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
   \item Figures, tables and numbers of this section and of the appendix: \nolinkurl{report.py}. The numbers
     behind them are in \nolinkurl{results/report/}; the file \nolinkurl{paths_numbers.csv} holds numbers of the
     text that are not cells of a table.
-  \item Every cell of the tables and every number of the text was computed a second time from the outputs of the
-    package by \nolinkurl{check_report.py}: \tofill{number of checks, outcome}.
+  \item Second computation: \nolinkurl{check_report.py} computed every cell of the tables and every number of
+    the text again from the outputs of the package. It made \checksall{} checks, \checkscells{} on the cells and
+    rows of the tables and \checkstext{} on numbers and statements of the text; \checksfailed{} failed.
+    % These four counts come from tables/check_counts.tex, which check_report.py writes. Do not type them.
 \end{itemize}

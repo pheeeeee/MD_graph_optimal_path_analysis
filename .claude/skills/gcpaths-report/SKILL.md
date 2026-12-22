@@ -58,13 +58,13 @@ this skill; every script reads `study.json` in the study folder.
 |---|---|---|---|---|---|
 | 1 | Orient | a short list: graph set, runs, windows, conditions, package version and commit | | the package imports from where you think it does and its tests pass | `running.md` |
 | 2 | Plan | a plan file with the decisions, the data and the definitions | | every choice is a default of this skill or written down as an assumption | below |
-| 3 | Inputs | `nodes.csv`, `endpoints.csv`, one `edges.parquet` per run, `study.json`, a manifest | `S/make_gc_edges.py`, or a reader of your own | `S/check_outputs.py --inputs-only` passes | `inputs.md` |
+| 3 | Inputs | `nodes.csv`, `endpoints.csv`, one `edges.parquet` per run, `study.json`, a manifest | `S/make_node_tables.py`, `S/make_gc_edges.py`, or a reader of your own; `S/describe_graphs.py` | `S/check_outputs.py --inputs-only` passes; every note of `describe_graphs.py` has a line in the plan; the classes of the stratified shuffle are decided | `inputs.md` |
 | 4 | Run | ten output folders per run, each with a `manifest.json` | `S/run_all.sh` | one run done and timed locally before all runs are launched | `running.md` |
 | 5 | Check | a table of checks, and a table of pairs with a path per window | `S/check_outputs.py`, `S/reachability.py` | no failed check; you know why every missing path is missing, and which runs can be analysed | `running.md` |
 | 6 | Summarize | summary tables per window, run and condition | `S/summarize.py`, `S/check_summary.py` | both end without a failed check | `summary-tables.md` |
 | 7 | Show | figures: maps of the paths, routers and regions, weighted against contacts-only | `S/report.py` | you have looked at every rendered figure | `figures.md` |
 | 8 | Write | the report: tables and figures by script, the text by you | `S/report.py`, `templates/report/` | compiles cleanly; every cross-reference resolves; no placeholder left | `report.md` |
-| 9 | Verify | the numbers of the text typed into a check file; the result table of the check | `S/check_report.py`, `S/audit_numbers.py` | every check passes, and a deliberate wrong value is caught | `verification.md` |
+| 9 | Verify | the numbers of the text typed into a check file; the result table of the check | `S/check_report.py`, `S/test_the_check.py`, `S/audit_numbers.py` | every check passes, and every value changed on purpose is caught | `verification.md` |
 | 10 | Hand over | README or log updated, a short message to the user | | nothing published unless they asked | below |
 
 `references/pitfalls.md` lists what went wrong or nearly went wrong before. Read its first parts before stage 3 and
@@ -73,10 +73,12 @@ the rest before stage 8; it is short.
 **What the scripts do, and what is left to you.** The scripts work for any system and need no editing. They take
 everything that is specific from three places: the input tables, `study.json` (the runs with their conditions and a
 few settings; `templates/README.md` lists every key), and an optional label table (classes of edges, named
-regions). You write: the reader that turns your graphs into the input tables if they are not a plain edge table;
-`study.json`; the plan; the text of the report; the file with the numbers of the text. If you need a table or a
-figure that the scripts do not make, add a script of your own in the study that reads the summary tables. Do not
-edit the scripts inside the clone of the package.
+regions). You provide: a table of the residues and the two end sets, from which a script writes the node tables; a
+reader that turns your graphs into edge tables if they are not plain edge tables already; `study.json`; the plan;
+the text of the report; the file with the numbers of the text. `templates/env.sh` holds the environment and
+`templates/study.sh` runs each stage with one command. If you need a table or a figure that the scripts do not
+make, add a script of your own in the study that reads the summary tables. Do not edit the scripts inside the clone
+of the package.
 
 ### Stage 2 in a little more detail: the plan
 
@@ -131,7 +133,8 @@ The reason is given with each, so that you can tell when a case really is differ
 | Reference condition | the condition with replicas that the others are meant to be compared with (unperturbed, wild type, control) | a share of another condition is judged against the replicas, not against their mean alone |
 | Contacts only | always repeat paths, betweenness and router ranking with `--length unit` (the hop graph) | it separates what the weights add from what the contact pattern already gives |
 | Shuffle tests | 1,000 shuffles, plain and stratified, seed 0, the run name as `--key`, `--check-exact 10` | enough for p-values down to 0.001; the key keeps runs independent |
-| Classes of the stratified shuffle | `part` = the chain | edges within a chain and between chains differ most in weight |
+| Classes of the stratified shuffle | `part` = the chain, unless the table of `describe_graphs.py` shows a grouping of the residues that separates the weights clearly better; then that grouping, stated as your choice (`references/inputs.md`, section 3) | the test asks whether a result survives when the largest known difference in weight is kept, so the classes have to be that difference; with classes that do not differ it only repeats the plain shuffle |
+| Two runs that share most of their weights | keep the run under the condition it was given, do not count it as a replica, say so wherever conditions are compared, and put it first in the final message | the labels are the user's; runs that are not independent confirm nothing about each other (`references/pitfalls.md`) |
 | Knockout, routes | with the weighted length; no per-pair knockout table | the per-pair table is large and not needed for the summaries |
 | Router set | residues of rank 20 or better; equal values share a rank | the package's own rule; a set can therefore hold more than 20 |
 | A change between conditions | a share differs by 10 percentage points or more and lies beyond every run of the reference | below that, runs of one condition differ as much |
@@ -150,12 +153,13 @@ These habits are the difference between a report that is merely finished and one
 - **Scripts write numbers; you never type a number from memory.** `report.py` writes the tables, the figures and
   files with further numbers. Text and tables are then two views of the same files, and a rerun cannot leave them
   out of step.
-- **A second computation, from the primary files.** `check_summary.py` and `check_report.py` read neither the
-  summary tables nor the report files, share no function with the scripts that made them, compute the paths and
-  every table cell again and compare. The numbers of your text are typed into a check file as they stand in the
-  text, so a slip made while writing is caught too.
-- **Test the test.** Change a dozen expected values on purpose and confirm that exactly those fail. A check that
-  cannot fail has told you nothing.
+- **A second computation, from the primary files.** `check_summary.py` computes the optimal paths again from the
+  edge tables, without opening an output of the package, and compares the result with the summary tables.
+  `check_report.py` computes every table cell again from the package outputs, without opening a summary table, and
+  compares it with the cell as shown. Neither shares a function with the scripts that made the tables. The numbers
+  of your text are typed into a check file as they stand in the text, so a slip made while writing is caught too.
+- **Test the test.** Change values on purpose, at least one cell in every table and a dozen typed numbers, and
+  confirm that exactly those fail (`test_the_check.py`). A check that cannot fail has told you nothing.
 - **Words like "every", "all", "never", "only" are claims about each case.** Check each window, each run, each
   condition before you write them. "The contact is used in every condition" was wrong the first time: the contact
   existed in every window and carried no path in two conditions.
@@ -163,7 +167,9 @@ These habits are the difference between a report that is merely finished and one
   be separated from a difference between two runs. Say so, give the spread between replicas where there are
   replicas, and do not write "with the ligand", "with the mutation" and the like as if a trend were shown.
 - **Say what limits the reading**: window durations that differ between runs, runs with other simulation settings,
-  the edge rule of the graphs, missing paths, tests that are not corrected for their number.
+  the edge rule of the graphs, missing paths, tests that are not corrected for their number, and what the graphs
+  themselves show before any path is computed (runs that share their weights, one list of contacts for all runs,
+  a weight that repeats).
 - **Look at what you made.** Render every figure and every new page and look at it. Overlapping labels, a legend
   that hides points and a table too wide for the page are found only this way.
 
@@ -196,8 +202,9 @@ Everything else: decide, write the decision down, continue.
   are; the main findings in a few sentences; corrections made on the way; the layout of new folders. If the
   project has neither, write a `LOG.md` in the study folder.
 - A message to the user that leads with what they asked for: what was written and where the PDF or report file is;
-  the main results in a few bullets; how it was verified, in two lines; what could not be verified; the assumptions
-  you made; what is waiting for their decision. Keep it short. Do not publish; offer to.
+  the main results in a few bullets; anything in their data that limits these results and that they may not know
+  (a run that is not independent, a weight at a limit); how it was verified, in two lines; what could not be
+  verified; the assumptions you made; what is waiting for their decision. Keep it short. Do not publish; offer to.
 
 ## Files of this skill
 
@@ -211,13 +218,16 @@ Everything else: decide, write the decision down, continue.
 | `references/report.md` | stage 8: structure of the report, what each part contains, writing rules, LaTeX practice, text from the user |
 | `references/verification.md` | stage 9: the independent check, the numbers of the text, the audit, testing the test |
 | `references/pitfalls.md` | before stages 3, 6 and 8: what went wrong before, and how to avoid it |
-| `scripts/make_gc_edges.py` | stage 3: an edge table with a correlation, a variance or a stiffness into the table the package reads |
+| `scripts/make_node_tables.py` | stage 3: `nodes.csv` and `endpoints.csv` from a table of the residues and the end sets as residue ranges |
+| `scripts/make_gc_edges.py` | stage 3: an edge table with a correlation, a variance or a stiffness into the table the package reads; `--verify` compares an existing table with the raw one |
+| `scripts/describe_graphs.py` | stage 3: the graphs in numbers before any run, the classes of the stratified shuffle, and notes on what limits the study |
 | `scripts/run_all.sh` | stage 4: the ten commands of one run, restartable, with the guards |
 | `scripts/check_outputs.py` | stages 3 and 5: checks of the input tables, the manifests and the consistency of the outputs |
 | `scripts/reachability.py` | stage 5: pairs with and without a path per window, with the reason and the residues concerned |
 | `scripts/summarize.py`, `scripts/check_summary.py` | stage 6: the summary tables, and their recomputation from the edge tables |
 | `scripts/report.py` | stages 7 and 8: every table and figure of the report, and files of further numbers |
 | `scripts/check_report.py` | stage 9: every table cell and every typed number of the text, recomputed from the package outputs |
-| `scripts/audit_numbers.py` | stage 9: looks up every number of the report text in the generated files |
-| `templates/` | `study.json` with every key explained, the layout of a study, LaTeX skeletons of the report sections, a job script; start with its `README.md` |
+| `scripts/test_the_check.py` | stage 9: changes values in copies of the tables and of the text checks and confirms that the check catches them |
+| `scripts/audit_numbers.py` | stage 9: looks up every number of the report text in the generated files and among the checked values |
+| `templates/` | `study.json` with every key explained, the layout of a study, `env.sh` and `study.sh` (the environment, and one command per stage), LaTeX skeletons of the report sections, a job script; start with its `README.md` |
 | `evals/` | never while doing a study: test cases for whoever changes this skill |

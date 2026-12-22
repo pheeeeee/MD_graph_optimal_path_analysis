@@ -20,7 +20,10 @@ Reads (study.json as documented in summarize.py and report.py; paths relative to
   the table of the other weight ("other_routers") and the window table ("windows"), if study.json names them
   <numbers>/<table>.csv               the tables as shown
 Writes <numbers>/check_report.csv (check, expected, computed, passed) and prints "N checks, P passed, F failed".
-Exit status 1 if a check fails.
+Exit status 1 if a check fails. Without --numbers it also writes <tables>/check_counts.tex: the counts of this
+check as LaTeX macros (\\checksall, \\checkscells, \\checkstext, \\checksfailed), so that the report states them
+without anybody typing them. With --numbers (a copy of the tables, for the test of the check) nothing is written
+outside that folder.
 
 Computed again. The stored path of every pair is followed once: its length is the sum of the lengths of its edges,
 its weakest step the first of its longest edges. Counted per window are the pairs with a path, the paths through
@@ -44,9 +47,10 @@ marked value ("45.6 +*") three: the value, the sign of the change, the star. An 
 is no value. The residues of a named region are compared by what the text names, not by its wording. A table the
 study has nothing for must be absent, and a table it should have must be there.
 
-Numbers of the text. Numbers that the text quotes and that are not cells of a table are typed by the author into a
-small Python file (default: report/text_checks.py beside study.json), each as a string exactly as it stands in the
-text, and compared with a value computed from the objects below. The file is run with these names defined:
+Numbers of the text. Every number that a sentence or a caption quotes is typed by the author into a small Python
+file (default: report/text_checks.py beside study.json), as a string exactly as it stands in the text, and compared
+with a value computed from the objects below. That includes a number that also stands in a table: the table cell is
+checked above, the copy in the sentence only here. The file is run with these names defined:
 
   chk(label, got, expected)            got must round to expected: "12.3", "1,234", "−0.45"
   chk_range(label, values, expected)   the smallest and the largest of values against "1.2–3.4"
@@ -66,6 +70,10 @@ text, and compared with a value computed from the objects below. The file is run
   ADDED, LOST, LARGEST  [run]: removal of a residue: mean added length, share of the pairs that lose every path,
              largest added length (arrays over the nodes), and LISTED[run]: the residues the package removed
   KBT        k_B T of the block "length", or None
+  EDGES[run] the edge table of a run (window, node_i, node_j, gc, the columns of the input table) with a column
+             "length", the length of every edge; for statements about the graphs themselves
+  ROOT, INPUTS, RESULTS   the folder of study.json, of the input tables and of the package outputs (pathlib.Path),
+             for a file that the objects above do not hold (the window table, the positions, a table of your own)
 
 Invented examples:
 
@@ -75,6 +83,8 @@ Invented examples:
             [100 * B_RUN[r][NAME["lid Asp12"]] for r in RUNS_OF["apo"]], "12.3–45.6")
   chk("residues that share the first rank with ligand", (B_RANK_COND["ligand"] == 1).sum(), "3")
   chk("paths with the fewest steps, run apo_1 (%)", 100 * share(PAIRS.h == 0)["apo_1"], "8.0")
+  chk("edges of run apo_1, all windows", len(EDGES["apo_1"]), "9,876")
+  chk("checks of the inputs and outputs", len(pd.read_csv(ROOT / "results/gcpaths_check/checks.csv")), "615")
 
 A claim with "every", "none" or "only" is a check as well: chk(label, float(value == 1.0), "1"), once per window,
 run or condition it speaks of.
@@ -320,6 +330,7 @@ class Study:
         self.inputs = beside(cfg.get("inputs", "data/gcpaths_inputs"))
         self.results = beside(cfg.get("results", "results/gcpaths"))
         self.numbers = Path(numbers).resolve() if numbers else beside(report.get("numbers", "results/report"))
+        self.tables = beside(report.get("tables", "report/tables"))
         self.runs = [r["run"] for r in cfg["runs"]]
         self.cond_of = {r["run"]: str(r.get("condition", r["run"])) for r in cfg["runs"]}
         self.label = {r["run"]: str(r.get("label", r["run"])) for r in cfg["runs"]}
@@ -611,7 +622,8 @@ def from_means(of_run, of_cond):
 
 def paths_length(D):
     """Pairs with a path (%), and the length of the paths: median, window medians, 5 % and 95 %; with k_B T also
-    the stiffness k_B T / d at the median and at the window medians."""
+    the stiffness k_B T / d at the median and at the window medians. Under a condition with several runs: the
+    smallest and the largest run for the pairs with a path, for the run medians of d and for the stiffness there."""
     p, total = D.pairs, len(L.sources) * len(L.targets)
     reach = lambda r: D.windows(r, lambda rec: 100 * rec.pairs["all"] / total)                          # noqa: E731
 
@@ -621,7 +633,12 @@ def paths_length(D):
         row = [len(S.runs_of[c]), sum(D.K[r] for r in S.runs_of[c]), over_runs(c, reach)[0], d.median(),
                Span(medians.min(), medians.max()), Span(d.quantile(0.05), d.quantile(0.95))]
         return row + ([S.kbt / d.median(), Span(S.kbt / medians.max(), S.kbt / medians.min())] if S.kbt else [])
-    return condition_rows(cells, lambda c: [None, None, over_runs(c, reach)[1]] + [None] * (5 if S.kbt else 3)), []
+
+    def ranges(c):
+        m = [p.d[p.run == r].median() for r in S.runs_of[c]]               # the median path length of every run
+        stiffness = [Span(S.kbt / max(m), S.kbt / min(m)), None] if S.kbt else []
+        return [None, None, over_runs(c, reach)[1], spread(m), None, None] + stiffness
+    return condition_rows(cells, ranges), []
 
 
 def paths_groups(D):
@@ -941,6 +958,16 @@ def tables(D):
 
 
 # ------------------------------------------------------------------------------------------------- numbers of the text
+class Edges(dict):
+    """run -> the edge table of the run with a column 'length' (the length of every edge); read when asked for."""
+
+    def __missing__(self, run):
+        e = pd.read_parquet(S.inputs / run / "edges.parquet")
+        e["length"] = e[S.len_col].to_numpy(dtype=float) if S.len_col else -np.log(e.gc.to_numpy(dtype=float))
+        self[run] = e
+        return e
+
+
 def text_checks(path, D):
     """Run the file with the numbers of the text; the names it can use are documented at the top of this file."""
     def share(flag, among=None):
@@ -952,7 +979,8 @@ def text_checks(path, D):
              "RUNS": list(S.runs), "CONDS": list(S.conds), "RUNS_OF": S.runs_of, "COND_OF": S.cond_of, "WINDOWS": D.K,
              "NODES": L.table(), "NAME": L.name, "PAIRS": D.pairs, "share": share, "TO_RUN": D.to_run,
              "TO_COND": D.to_cond, "Z": D.z, "P_HIGH": D.p_high, "P_LOW": D.p_low, "TESTS": D.tests, "ADDED": D.added,
-             "LOST": D.lost, "LARGEST": D.largest, "LISTED": D.listed, "KBT": S.kbt, "np": np, "pd": pd}
+             "LOST": D.lost, "LARGEST": D.largest, "LISTED": D.listed, "KBT": S.kbt, "np": np, "pd": pd,
+             "ROOT": S.root, "INPUTS": S.inputs, "RESULTS": S.results, "EDGES": Edges(), "__file__": str(path)}
     for letter, x in (("B", D.B), ("H", D.H), ("O", D.O)):
         if x:
             names.update({f"{letter}_WINDOW": x.window, f"{letter}_RUN": x.run, f"{letter}_COND": x.cond,
@@ -1004,6 +1032,14 @@ def main():
 
     out = pd.DataFrame(ROWS, columns=["check", "expected", "computed", "passed"])
     out.to_csv(S.numbers / "check_report.csv", index=False)
+    if not args.numbers and S.tables.is_dir():                 # not for a copy of the tables (the test of the check)
+        typed = out.check.str.startswith("text: ")
+        counts = {"checksall": len(out), "checkstext": int(typed.sum()), "checkscells": int((~typed).sum()),
+                  "checksfailed": int((~out.passed).sum())}
+        lines = ["% written by check_report.py: the counts of the last check of this report (all checks; numbers and",
+                 "% statements of the text; cells and rows of the tables with the checks of the primary files; failed)"]
+        lines += [rf"\def\{k}{{{v:,d}}}".replace(",", "{,}") for k, v in counts.items()]
+        (S.tables / "check_counts.tex").write_text("\n".join(lines) + "\n")
     for part, t in out.groupby(out.check.str.split(": ", n=1).str[0], sort=False):
         print(f"{len(t):7,d} checks  {part}" + ("" if t.passed.all() else f"   {int((~t.passed).sum())} failed"))
     bad = out[~out.passed]

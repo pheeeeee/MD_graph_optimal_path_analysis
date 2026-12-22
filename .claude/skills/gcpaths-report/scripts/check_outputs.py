@@ -25,8 +25,10 @@ It computes no path: check_summary.py does that. The checks:
                  of both shuffle tables; the entry shares of every pair sum to 1
 
 Writes <out>/checks.csv (check, run, item, passed, detail) and prints the failed checks. Exit status 1 if one fails.
-Default <out>: the folder gcpaths_check beside the summary folder. The table of pairs with and without a path per
-window is made by reachability.py.
+The notes on pairs of runs go to <out>/notes.csv as well as to the screen; describe_graphs.py says more about the
+graph set. Default <out>: the check folder beside the summary folder, named after it (results/gcpaths_summary gives
+results/gcpaths_check), so that a second study file in the same project has a check folder of its own. The table of
+pairs with and without a path per window is made by reachability.py.
 """
 from __future__ import annotations
 
@@ -231,14 +233,16 @@ def main():
     ap.add_argument("--config", default="study.json", help="the study file (default: study.json in this folder)")
     ap.add_argument("--runs", nargs="+", help="runs to check (default: all runs of the study file)")
     ap.add_argument("--inputs-only", action="store_true", help="E1 to E3 only: before any run exists")
-    ap.add_argument("--out", type=Path, help="folder for checks.csv (default: gcpaths_check beside the summary folder)")
+    ap.add_argument("--out", type=Path, help="folder for checks.csv (default: the check folder beside the summary folder)")
     args = ap.parse_args()
     path = Path(args.config).resolve()
     cfg = json.loads(path.read_text())
     root = path.parent
     inputs = root / cfg.get("inputs", "data/gcpaths_inputs")
     results = root / cfg.get("results", "results/gcpaths")
-    out = args.out or (root / cfg.get("summary", "results/gcpaths_summary")).parent / "gcpaths_check"
+    summary = root / cfg.get("summary", "results/gcpaths_summary")
+    stem = summary.name[:-len("_summary")] if summary.name.endswith("_summary") else summary.name
+    out = args.out or summary.parent / f"{stem}_check"
     if results.resolve() == out.resolve() or results.resolve() in out.resolve().parents:
         raise SystemExit(f"{out} lies inside the folder of the package outputs; give another folder with --out")
     runs = args.runs or [r["run"] for r in cfg["runs"]]
@@ -257,11 +261,12 @@ def main():
     t = pd.DataFrame(ROWS)
     out.mkdir(parents=True, exist_ok=True)
     t.to_csv(out / "checks.csv", index=False)
+    pd.DataFrame({"note": notes}).to_csv(out / "notes.csv", index=False)
     bad = t[~t.passed]
     for r in bad.itertuples():
         print(f"FAILED {r.check} | {r.run} | {r.item} | {r.detail}")
     for note in notes:
-        print("NOTE", note + ": are these independent simulations? Say in the report what you find.")
+        print("NOTE", note + ": are these independent simulations? (references/pitfalls.md, runs that agree too well)")
     print(f"{len(t)} checks on {len(runs)} runs, {len(bad)} failed -> {out / 'checks.csv'}")
     if not args.inputs_only:
         print(f"package version {shared.get('version')}, {shared.get('n_shuffles')} shuffles per window and test")

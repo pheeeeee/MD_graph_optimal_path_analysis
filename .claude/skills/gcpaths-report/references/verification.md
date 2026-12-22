@@ -14,7 +14,7 @@ one protects against.
 | 4 | the paths and the summary tables again, from the edge tables, with NetworkX | `scripts/check_summary.py` | an error shared by the package's outputs and the summary |
 | 5 | audit: every number of the text exists in a generated file | `scripts/audit_numbers.py` | a number that was typed and never produced |
 | 6 | **every table cell and every number of the text again, from the package outputs** | `scripts/check_report.py` | wrong selection or formatting in the tables, wrong transcription, a number that exists but belongs elsewhere |
-| 7 | the test of the check | you | a check that cannot fail |
+| 7 | the test of the check | `scripts/test_the_check.py` | a check that cannot fail |
 | 8 | compile log and a look at the pages | you | broken references, unreadable tables and figures |
 
 Steps 1 to 4 belong to earlier stages. Steps 5 to 8 are the report's own.
@@ -32,9 +32,12 @@ It is a weak check: a wrong number passes if the same digits occur anywhere, and
 thirds", "five of the six windows") is not seen. Its use is to catch a number that was typed and never produced. Do
 not stop here.
 
-Run it a second time after step 6, with `--checked results/report/check_report.csv`. It then also lists every number
-of the text that no check expects: a number that exists in a file but was never typed into the text checks. Type it
-in, or put it under `--allow` if it is a setting and not a result.
+Run it a second time after step 6, with `--checked results/report/check_report.csv`. This second pass is the one
+that works. It lists every number of the text that no passed check expects: a number that exists in a file but was
+never typed into the text checks. Type it in, or put it under `--allow` if it is a setting and not a result. A
+number that a passed check expects also counts as found in the first pass, so a constant of an equation that has a
+text check of its own needs no `--allow`. With two study files in one report (`adapting.md`, section 6), give both
+result tables: `--checked results/report/check_report.csv results/report_b/check_report.csv`.
 
 ## Step 6: the independent check
 
@@ -49,10 +52,13 @@ builds window, run and condition values in its own way, and compares **every cel
 read as shown, with the value it computed. A value passes when it agrees to the last digit shown. It also checks
 which rows a table has and in which order, and that a table the study should have is there.
 
-**What you add: the numbers of the text.** Every number that your sentences quote and that is not a table cell goes
-into `report/text_checks.py`, typed as a string exactly as it stands in the text, and compared with a value computed
-from the objects that `check_report.py` provides (its docstring lists them: `PAIRS`, `B_RUN`, `B_COND`, the ranks and
-router sets, the shuffle tests, the removals, `NAME` for residues, `share(...)`):
+**What you add: the numbers of the text.** Every number that a sentence or a caption quotes goes into
+`report/text_checks.py`, typed as a string exactly as it stands in the text, and compared with a value computed from
+the objects that `check_report.py` provides (its docstring lists them: `PAIRS`, `B_RUN`, `B_COND`, the ranks and
+router sets, the shuffle tests, the removals, `NAME` for residues, `share(...)`, and `EDGES[run]`, `ROOT`, `INPUTS`,
+`RESULTS` for statements about the graphs and for files of your own). That includes a number that also stands in a
+table. The script checks the cell; only this file checks the copy in your sentence, and a table value mistyped into
+a sentence is otherwise caught by nothing but the weak audit:
 
 ```python
 chk("pairs with a path, all runs", len(PAIRS), "12,345")
@@ -73,6 +79,11 @@ Rules for this file:
 - **Numbers of a summary and of text supplied by the user** are checked here as well.
 - A number that the objects do not give (a quantity of your own) is computed in the file from `PAIRS` and the
   arrays, in a few lines. Do not read it from the summary tables: that would check a file against itself.
+- A statement about the graphs (edges per window, the weight of a named contact, how many weights two runs share)
+  is computed from `EDGES[run]`, the edge table with a column `length`.
+- The counts of the earlier checks that the report states (`check_outputs.py`, `summarize.py`, `check_summary.py`)
+  are numbers of the text as well: `chk("checks of the inputs and outputs", len(pd.read_csv(ROOT /
+  "results/gcpaths_check/checks.csv")), "615")`.
 
 What the check does not recompute: the shuffle tests and the knockouts themselves. It takes the package's p-values
 and added lengths as primary data and checks how they are selected, counted and shown. Say this when you describe
@@ -91,22 +102,34 @@ lists (`PAIRS.path`), not on a count with a plausible name.
 When the text changes, the typed values change with it. Rerun the check after every edit of numbers, and after
 every rerun of `report.py`.
 
+**The counts of the check are not typed.** The report says how many values were checked. A typed count goes stale
+with the next check you add, and the check cannot check its own count. `check_report.py` therefore writes its counts
+as LaTeX macros into `report/tables/check_counts.tex` (`\checksall`, `\checkscells`, `\checkstext`, `\checksfailed`),
+and the skeleton prints them. Compile the report after the last run of the check. With `--numbers` (a copy, step 7)
+the file is not written.
+
 ## Step 7: test the check
 
 A check that cannot fail has told you nothing. Run it once against copies with values changed on purpose:
 
 ```bash
-cp -r results/report /tmp/report_copy            # any scratch folder
-# change about a dozen cells in different tables: a percentage, a median, a range end, a count "3 of 4", a rank,
-# a p-value in brackets, a correlation; and two or three expected values in a copy of text_checks.py
-python scripts/check_report.py --numbers /tmp/report_copy --text-checks /tmp/text_checks_wrong.py
+python scripts/test_the_check.py --per-table 3      # writes <check folder>/test_of_the_check.csv
 ```
 
-The result must be exactly those failures and no others. If a changed value still passes, the check is too loose
-there; if other checks fail, something else is wrong. Change at least one cell in every table and one typed value in
-every part of the text checks: a test that leaves a third of the check untouched has tested two thirds of it. Do it
-on copies, so that the report's own files stay as they are, and note in your record how many values you changed and
-how many failures you got.
+The script copies the tables as shown and `report/text_checks.py` into a work folder, makes sure that every check
+passes there, then changes one cell in every table (three rounds with `--per-table 3`, each with other cells) and
+the expected value of up to twelve typed numbers (`--text N`), runs `check_report.py` on the copy and compares the
+failed checks with the changes. It passes when **every change is caught and no other check fails**. Nothing in the
+study is touched.
+
+- A change that is **not caught** names a cell or a number that the check does not really cover. Find out why
+  before you rely on the check. One harmless cause: a value that lies exactly on half a unit of its last digit
+  passes for both neighbours.
+- The script changes only typed numbers whose label and expected value are plain strings. If most of your text
+  checks are built in loops, change two or three of them by hand in a copy and run
+  `python scripts/check_report.py --numbers <copy of results/report> --text-checks <copy of text_checks.py>`.
+- Note in your record how many values were changed and how many were caught; the message to the user says it in
+  one line.
 
 ## Step 8: compile and look
 

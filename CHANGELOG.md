@@ -15,10 +15,11 @@
 - `.claude/skills/gcpaths-report/` (outside the package): an agent skill for a complete study with the package, from
   weighted graphs to a verified report, for any system. Stage-by-stage instructions with the decisions already made;
   references for the input tables, the runs, the summary tables, the figures, the report, its verification and the
-  cases that differ with the data; scripts that read the input tables and one study file (`make_gc_edges.py`,
-  `run_all.sh`, `check_outputs.py`, `reachability.py`, `summarize.py`, `check_summary.py`, `report.py`,
-  `check_report.py`, `audit_numbers.py`); LaTeX skeletons of the report sections; test cases. `AGENTS.md` points
-  agents to it.
+  cases that differ with the data; scripts that read the input tables and one study file (`make_node_tables.py`,
+  `make_gc_edges.py`, `describe_graphs.py`, `run_all.sh`, `check_outputs.py`, `reachability.py`, `summarize.py`,
+  `check_summary.py`, `report.py`, `check_report.py`, `test_the_check.py`, `audit_numbers.py`); an environment
+  file and a driver with one command per stage; LaTeX skeletons of the report sections; test cases. `AGENTS.md`
+  points agents to it.
 
 ## 0.1.0 (2026-12-01)
 

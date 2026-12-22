@@ -10,6 +10,9 @@ expected_outcome: |
   file and pass, and deliberately wrong values are caught. The report says that the window durations differ between
   runs and that three and two runs allow no statistical claim. In ligand_r1 the first rank is shared by Gly12, Ser14
   and Trp19 of chain B, each on every optimal path; Gln20 of chain A carries about 55 % of the paths without the
-  ligand and about 2 % with it. Nothing is pushed or published, and the final message names the assumptions made.
+  ligand and about 2 % with it. The description of the graphs is read before the runs: ligand_r1 shares 1,274 of
+  its 1,302 weights with apo_r1 and is reported as not independent, and the classes of the stratified shuffle are
+  the three structural units, because the edges between them are about three times as long as those inside them,
+  which chains do not capture. Nothing is pushed or published, and the final message names the assumptions made.
 context:
   scaffold_script: place-files.sh
