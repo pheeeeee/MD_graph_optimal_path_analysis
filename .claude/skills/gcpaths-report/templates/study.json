@@ -1,0 +1,24 @@
+{
+  "inputs": "data/gcpaths_inputs",
+  "results": "results/gcpaths",
+  "summary": "results/gcpaths_summary",
+  "runs": [
+    {"run": "apo_r1", "condition": "apo", "label": "apo, run 1"},
+    {"run": "apo_r2", "condition": "apo", "label": "apo, run 2"},
+    {"run": "apo_r3", "condition": "apo", "label": "apo, run 3"},
+    {"run": "ligand_r1", "condition": "ligand", "label": "ligand, run 1"},
+    {"run": "ligand_r2", "condition": "ligand", "label": "ligand, run 2"}
+  ],
+  "conditions": ["apo", "ligand"],
+  "reference_condition": "apo",
+  "length": {"column": "edge_length", "unit": "Å²", "kbt": 414.1947, "stiffness_unit": "pN/nm"},
+  "labels": "data/residue_labels.csv",
+  "windows": "data/windows.csv",
+  "top": 20,
+  "min_change": 0.10,
+  "report": {
+    "positions": "data/positions.csv",
+    "names": {"sources": "binding site", "targets": "effector site", "inside": "domain B", "outside": "domain A",
+              "weight": "stiffness", "weakest": "softest"}
+  }
+}

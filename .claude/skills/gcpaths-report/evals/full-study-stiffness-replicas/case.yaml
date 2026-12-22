@@ -1,0 +1,15 @@
+schema_version: "1.1"
+name: full-study-stiffness-replicas
+expected_outcome: |
+  The whole chain is carried out without a question to the user. The stiffness becomes an edge length that is the
+  variance in square angstroms (gc = exp(-414.1947 / k)), without rescaling. The three apo runs form one condition
+  and the two ligand runs another; apo is the reference. Every run gets the ten gcpaths commands with 1,000 shuffles.
+  Inputs and outputs are checked, summary tables are built and recomputed independently, the figures are drawn and
+  looked at, and the report has a section on the paths, a section on contacts against stiffness, a summary and an
+  appendix, with the range of the runs beside every condition value. The numbers of the text are typed into a check
+  file and pass, and deliberately wrong values are caught. The report says that the window durations differ between
+  runs and that three and two runs allow no statistical claim. In ligand_r1 the first rank is shared by Gly12, Ser14
+  and Trp19 of chain B, each on every optimal path; Gln20 of chain A carries about 55 % of the paths without the
+  ligand and about 2 % with it. Nothing is pushed or published, and the final message names the assumptions made.
+context:
+  scaffold_script: place-files.sh

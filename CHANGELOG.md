@@ -12,6 +12,13 @@
 - `tutorial/walkthrough.ipynb`: the whole workflow on a synthetic pMHC–TCR–CD3-like network with a planted route of
   correlations (two runs, with and without it): every analysis, router ranking and path maps in Python, then the same
   as command-line steps with saved files and manifests; outputs in `tutorial/outputs/`.
+- `.claude/skills/gcpaths-report/` (outside the package): an agent skill for a complete study with the package, from
+  weighted graphs to a verified report, for any system. Stage-by-stage instructions with the decisions already made;
+  references for the input tables, the runs, the summary tables, the figures, the report, its verification and the
+  cases that differ with the data; scripts that read the input tables and one study file (`make_gc_edges.py`,
+  `run_all.sh`, `check_outputs.py`, `reachability.py`, `summarize.py`, `check_summary.py`, `report.py`,
+  `check_report.py`, `audit_numbers.py`); LaTeX skeletons of the report sections; test cases. `AGENTS.md` points
+  agents to it.
 
 ## 0.1.0 (2026-12-01)
 

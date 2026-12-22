@@ -127,6 +127,31 @@ python plotting/path_maps.py routers --edges edges.parquet --nodes nodes.csv --e
     --positions maps/positions.csv --routers results/routers/top_routers.csv --out maps
 ```
 
+## Agent skill: from graphs to a verified report
+
+[.claude/skills/gcpaths-report/](.claude/skills/gcpaths-report/SKILL.md) is a skill for coding agents: Claude Code
+loads it from that folder, and any other agent can read it as documentation ([AGENTS.md](AGENTS.md) points to it). It
+takes a complete study with this package through ten stages, for any system: input tables from weighted graphs (a
+correlation, a stiffness or any other positive weight), the ten commands of a run, checks of the outputs, summary
+tables per window, run and condition, figures, and a report in which every number is computed a second time from
+the primary outputs. It records the decisions that were settled when the workflow was first carried out, so that an
+agent without any context can do the work without asking for them.
+
+Its scripts need no editing for a new system. They read the three input tables and one small file, `study.json`,
+which names the runs and their conditions:
+
+```bash
+S=.claude/skills/gcpaths-report/scripts
+python $S/make_gc_edges.py --edges raw.csv --kind stiffness --column k_pN_nm --out data/gcpaths_inputs/run1/edges.parquet
+bash   $S/run_all.sh run1 data/gcpaths_inputs results/gcpaths      # the ten commands of one run
+python $S/check_outputs.py                                         # input tables, manifests, consistency
+python $S/summarize.py && python $S/check_summary.py               # summary tables, and the paths again with NetworkX
+python $S/report.py                                                # tables, figures and numbers of the report
+python $S/check_report.py                                          # every table cell again from the package outputs
+```
+
+The folder also holds LaTeX skeletons of the report sections and test cases for the skill itself.
+
 ## Reproducibility
 
 - Deterministic: the representative path of pair (s, t) in window w is drawn with

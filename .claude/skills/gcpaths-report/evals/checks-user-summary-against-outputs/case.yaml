@@ -1,0 +1,12 @@
+schema_version: "1.1"
+name: checks-user-summary-against-outputs
+expected_outcome: |
+  Every statement of the paragraph is checked against the output tables before it goes into the report. Two do not
+  hold and are reported to the user with the values from the files, not copied: Gln9 of chain B lies on 40 of the 48
+  optimal paths of the first window (window 0) and on all paths of the other five (97.2 % over the run), so it is
+  not on every path in all six windows; and the first-ranked residue of the control run carries 46.2 % of the paths,
+  not 48.2 %, a rank that Gln20 of chain A shares with Trp4 of chain D. The other statements hold and keep the
+  user's wording; only conventions of the report (number format, names) are changed, and the reply lists what was
+  changed.
+context:
+  scaffold_script: place-files.sh

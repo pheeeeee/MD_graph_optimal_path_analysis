@@ -1,0 +1,52 @@
+% Skeleton of the report of a gcpaths study (skill gcpaths-report).
+% Compile from this folder, twice:  pdflatex -interaction=nonstopmode -halt-on-error report.tex
+%
+% Everything printed in red, \tofill{...}, is a place to fill in. The skeleton compiles before any table or figure
+% exists: \tablefile and \figurefile print a red note for a file that is not there yet. The report is finished when
+%   grep -n '\\tofill{' report.tex sessions/*.tex        finds only the two helper macros below, and
+%   grep -n 'undefined\|Overfull' report.log           finds nothing.
+% If the project has its own report template, keep that template and copy only the session files.
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+% T1 encoding only together with a scalable font: without one, T1 text is set in bitmap fonts that TeX generates
+% outside the project.
+\IfFileExists{lmodern.sty}{\usepackage[T1]{fontenc}\usepackage{lmodern}}{}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{pdflscape}
+\usepackage{hyperref}
+\graphicspath{{figures/}}
+
+\newcommand{\tofill}[1]{\textcolor{red}{[#1]}}
+\newcommand{\tablefile}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1}}%
+  {\tofill{table \detokenize{#1} not generated yet}}}
+\newcommand{\figurefile}[1]{\IfFileExists{figures/#1.pdf}{\includegraphics[width=\linewidth]{#1}}%
+  {\tofill{figure \detokenize{#1} not generated yet}}}
+
+\title{\tofill{title of the study}}
+\author{}
+\date{\tofill{date}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\tofill{What the graphs are: system, runs, windows, what an edge is and what its weight is. Then one or two sentences
+per section: what Section~\ref{sec:paths} follows and reports, what
+Section~\ref{sec:contacts} separates and how, and that Section~\ref{sec:summary} summarizes both.
+No result in the abstract that the sections do not contain.}
+\end{abstract}
+
+\tableofcontents
+
+% Sections on how the graphs were built (runs, frames, windows, nodes, edges, weights) come first if this report
+% has to contain them: number the files so that they sort in the order of the report.
+\input{sessions/01_paths.tex}
+\input{sessions/02_contacts.tex}
+\input{sessions/03_summary.tex}
+\input{sessions/appendix.tex}
+
+\end{document}

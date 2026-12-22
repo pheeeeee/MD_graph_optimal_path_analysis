@@ -1,0 +1,439 @@
+% !TEX root = ../report.tex
+% Section on the optimal paths. Tables, figures and numbers: scripts/report.py of the skill (tables paths_*,
+% figures paths_routers and paths_maps, numbers paths_numbers.csv). A table that the study has nothing for is not
+% written: delete its block (no target groups: paths_groups, paths_entry_own; no target region: the subsection on
+% entry and exit; no reference condition: the subsection on changes).
+% Skeleton: the definitions are written out for an edge length that is a variance (stiffness weights). Where the
+% weight is a correlation r, the length of an edge is -ln r, there is no stiffness K, and "softest" reads "weakest".
+\section{Optimal paths from \tofill{the sources} to \tofill{the targets}}
+\label{sec:paths}
+
+This section follows \tofill{what an optimal path is in words, for example: the stiffest chains of contacts that join
+the sources to the targets}, in the graphs of \tofill{reference to the section or study that built the graphs}. It
+asks four questions.
+\begin{itemize}
+  \item How long is the optimal path between a source and a target, and which of its steps is the weakest
+    (Section~\ref{sec:paths_length})?
+  \item Which residues and which regions do these paths pass through (Sections~\ref{sec:paths_routers}
+    and~\ref{sec:paths_regions})?
+  \item Where do they cross from one domain to the next and into the target region
+    (Sections~\ref{sec:paths_paths} and~\ref{sec:paths_entry})?
+  \item Which residues carry more or fewer paths in \tofill{the other conditions} than in \tofill{the reference
+    condition} (Section~\ref{sec:paths_changes})?
+\end{itemize}
+The section is descriptive and makes no statistical test. Section~\ref{sec:contacts} asks how much
+of what is found here comes from the weights and how much from the contacts alone.
+Section~\ref{sec:paths_limits} lists what limits the reading.
+
+\subsection{Definitions and data}
+\label{sec:paths_definitions}
+
+\paragraph{Runs and conditions.} The section uses \tofill{n} of the \tofill{N} runs: \tofill{which runs}. They form
+\tofill{number} conditions: \tofill{each condition with its number of runs}. Every run has \tofill{K} windows, which
+gives \tofill{number} window graphs. $w$ denotes one window of one run, $E_w$ its edge set and $s^2_{ij}(w)$ the
+variance of \tofill{the distance that was measured} of its edge $\{i, j\}$.
+
+% Only if runs are left out. Give the numbers that show why (see references/running.md, section 6).
+\tofill{The runs that are not analysed, and why: which contacts are lost in them, with the counts per window, against
+the counts in the windows that are used; in which window no source has a path to a target.}
+
+\paragraph{Length of an edge and of a path.} The length of an edge is its variance,
+\begin{equation}
+  \ell_{ij}(w) = s^2_{ij}(w) = \frac{k_B T}{k_{ij}(w)} ,
+\end{equation}
+in \AA$^2$: a stiff contact is short. A path $p = (v_0, v_1, \dots, v_n)$ is a sequence of distinct nodes with
+$\{v_{i-1}, v_i\} \in E_w$ for every $i$, and $n$ is its number of steps. The length of a path is the summed
+variance of its edges, and the distance of two nodes is the length of the shortest path between them:
+\begin{equation}
+  d(p) = \sum_{i=1}^{n} s^2_{v_{i-1} v_i}(w), \qquad d_w(s, t) = \min_{p \,:\, s \to t} d(p) .
+  \label{eq:paths_length}
+\end{equation}
+The \emph{optimal path} $p_w(s, t)$ is the path of length $d_w(s, t)$.
+\begin{itemize}
+  \item Springs in a row add their compliances, $1/K = \sum_e 1/k_e$. The stiffness of the edges of a path, taken
+    as springs in a row, is therefore
+    \begin{equation}
+      K(p) = \frac{k_B T}{d(p)}, \qquad K~[\mathrm{pN/nm}] = \frac{414.1947}{d~[\text{\AA}^2]} ,
+      \label{eq:K}
+    \end{equation}
+    and the optimal path is the chain of contacts between $s$ and $t$ with the highest $K$.
+  \item $K$ is a nominal value. The contacts of a path do not lie on one line, and their fluctuations are not
+    independent, so $K$ is not the stiffness of the molecule between the two residues.
+  \item \tofill{Whether every pair with a path has exactly one optimal path, in all windows (count it; the
+    definitions below are simple counts only if it has).}
+\end{itemize}
+
+\paragraph{Sources, targets and pairs.}
+\begin{itemize}
+  \item Sources $\mathcal{S}$: \tofill{the source residues: how many, which, where they come from}.
+  \item Targets $\mathcal{T}$: \tofill{the target residues: how many, which, with residue ranges}. $\mathcal{T}_g$
+    denotes the targets of group $g$ \tofill{what a group is, for example a chain}.
+  \item Pairs: every source with every target, \tofill{sources $\times$ targets $=$ pairs} per window and
+    \tofill{number} per group. $P_w$ is the set of the pairs that have a path in window $w$, and $P_w^g$ those with
+    $t \in \mathcal{T}_g$.
+  \item Sources and targets together are called \emph{end residues}. The other \tofill{number} residues can lie
+    between the two ends of a path.
+\end{itemize}
+
+\paragraph{Quantities of a pair.} For a pair $(s, t) \in P_w$ whose optimal path $p$ has $n$ steps and the edges
+$E(p)$:
+\begin{align}
+  d &= d_w(s, t) && \text{length of the path,} \\
+  K &= k_B T / d && \text{stiffness of the path,} \\
+  n_{\min} &= \text{fewest steps of any path from $s$ to $t$} && \text{hop distance of the pair,} \\
+  h &= n - n_{\min} \ge 0 && \text{extra steps,} \\
+  m &= \max_{e \in E(p)} s^2_e(w) && \text{variance of the softest step,} \\
+  c &= m / d, \quad 1/n \le c \le 1 && \text{part of $d$ that the softest step carries.}
+\end{align}
+
+\paragraph{Classes of edges.} \tofill{The domains, with their residue ranges, and how many there are.} An edge
+belongs to one of \tofill{number} classes, by the domains of its two residues:
+\begin{itemize}
+  \item \tofill{one item per class, in the order in which a path travels: inside the part that holds the sources,
+    across each interface that a path has to cross, inside the part that holds the targets}.
+\end{itemize}
+
+\paragraph{Router share.} Let $\operatorname{int}(p) = \{v_1, \dots, v_{n-1}\}$ be the residues of a path
+between its two ends. For a residue $v$, let $P_w(v)$ be the pairs of $P_w$ that do not have $v$ as an end. The
+router share of $v$ in window $w$ is
+\begin{equation}
+  B_w(v) = \frac{\bigl\lvert \{\, (s, t) \in P_w(v) : v \in \operatorname{int}(p_w(s, t)) \,\} \bigr\rvert}
+                {\lvert P_w(v) \rvert} .
+  \label{eq:B}
+\end{equation}
+\begin{itemize}
+  \item For a residue that is not an end residue, $P_w(v) = P_w$, and $B_w(v)$ is the share of all optimal paths
+    of the window that pass through $v$.
+  \item $b_w(v; g)$ is the same share among the pairs of $P_w^g$: the paths that end in group $g$.
+  \item Rank: the residues that are not end residues and have $B > 0$ are ranked by $B$. The rank of $v$ is one
+    plus the number of residues with a larger value. Residues with equal values (within $10^{-12}$) share a rank.
+  \item The \emph{router set} of a run or of a condition holds the residues of rank 20 or better, and a
+    \emph{router} is a residue of a router set. With shared ranks a router set can hold more than 20 residues.
+  \item An end residue also lies on paths of other pairs. It is not ranked. Appendix~\ref{sec:app_ends} lists the
+    end residues with the largest shares.
+\end{itemize}
+
+\paragraph{Region share and edge share.} A region $R$ is a set of residues: one of the domains, or one of the
+named regions of Appendix~\ref{sec:app_regions}. For a region $R$ and an edge $e$,
+\begin{align}
+  g_w(R) &= \frac{\bigl\lvert \{\, (s, t) \in P_w : \operatorname{int}(p_w(s, t)) \cap R \ne \emptyset \,\}
+            \bigr\rvert}{\lvert P_w \rvert} , \\
+  f_w(e) &= \frac{\bigl\lvert \{\, (s, t) \in P_w : e \in E(p_w(s, t)) \,\} \bigr\rvert}{\lvert P_w \rvert} , \\
+  q_w(e) &= \frac{\bigl\lvert \{\, (s, t) \in P_w : e \text{ is the softest step of } p_w(s, t) \,\}
+            \bigr\rvert}{\lvert P_w \rvert} .
+\end{align}
+\begin{itemize}
+  \item $g_w(R)$ is the share of the paths that pass through at least one residue of $R$. The two ends of a path
+    are not counted, and a path through several residues of $R$ counts once.
+  \item $f_w(e)$ is the share of the paths that use the edge $e$, and $q_w(e)$ the share of the paths that have
+    $e$ as their softest step. Both are 0 if $e \notin E_w$.
+  \item The sum of $f_w(e)$ over the edges of a class is the mean number of steps of that class on a path.
+\end{itemize}
+
+\paragraph{Entry into \tofill{the target region} and exit from \tofill{the other part}.} A path starts outside the
+target region and ends in it. Let $j$ be its first step that ends in the target region, so that $v_{j-1}$ lies
+outside and $v_j$ inside.
+\begin{itemize}
+  \item The edge $\{v_{j-1}, v_j\}$ is the \emph{first crossing} of the path.
+  \item The \emph{entry module} is \tofill{the unit of the target region that holds $v_j$, for example its chain;
+    name larger units, such as a dimer, if the tables use them}.
+  \item The \emph{exit domain} is the domain of $v_{j-1}$.
+\end{itemize}
+The share of an entry module, of an exit domain or of a first crossing is the share of the pairs of $P_w$, or of
+$P_w^g$, whose path has it.
+
+\paragraph{Averaging.}
+\begin{itemize}
+  \item Every share is counted in each window. The value of a run is the mean of its window values, and the
+    value of a condition is the mean of the values of its runs.
+  \item For a condition with several runs, the tables give under the mean the smallest and the largest of the
+    values of its runs. A condition with one run has no such range.
+  \item Quantiles of $d$, $n$ and $c$ are taken over the pairs of all windows of a run or of a condition together.
+    \emph{Window medians} are the smallest and the largest of the medians of the single windows.
+\end{itemize}
+
+\paragraph{Pairs with a path.} \tofill{Of all pairs of all windows, how many have a path (number and share).}
+Appendix~\ref{sec:app_windows} gives the number for every window.
+\begin{itemize}
+  \item \tofill{How many windows have all pairs; the window with the fewest; the fewest pairs of one group.}
+  \item \tofill{The reasons why a pair has no path, each with its number of pairs and of cases (residue and
+    window): the target has no edge; the target lies in a separate piece of the graph; the source has no edge.}
+  \item \tofill{Which residues are concerned and where they lie; what in the edge rule of the graphs explains it.}
+\end{itemize}
+
+\subsection{Path length}
+\label{sec:paths_length}
+
+Table~\ref{tab:paths_length} gives the length $d$ of the optimal paths and their stiffness $K$ per condition, and
+Table~\ref{tab:paths_groups} the median length per target group. Tables~\ref{tab:paths_steps}
+and~\ref{tab:paths_weakest} give the steps of the paths and their softest step.
+
+\paragraph{Length and stiffness.}
+\begin{itemize}
+  \item \tofill{Reference condition: median $d$ and $K$; the range of the window medians; the 5--95\,\% range.}
+  \item \tofill{For scale: the median edge of the same windows against the median path.}
+  \item \tofill{Each other condition against the reference: median, window medians, the long end of the
+    distribution. Say ``the run at \dots'', not ``under \dots''.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Length of the optimal paths per condition. Pairs with a path: share of the pairs of a window, averaged
+    over the windows. $d$: summed variance of the optimal path (Eq.~\ref{eq:paths_length}); median and 5\,\% and
+    95\,\% quantiles over the pairs of all windows of the condition. Window medians: smallest and largest median
+    of a single window. $K$: path stiffness (Eq.~\ref{eq:K}) at the median $d$ and at the window medians.
+    \tofill{Row under the reference condition: smallest and largest value of its runs.}}
+  \label{tab:paths_length}
+  \resizebox{\linewidth}{!}{\tablefile{paths_length}}
+\end{table}
+
+% Only if runs end in an event (a rupture, an unbinding). State the criterion that defines the event.
+\paragraph{\tofill{The last window before the event}.}
+\begin{itemize}
+  \item \tofill{The criterion of the event, and where the windows lie relative to it.}
+  \item \tofill{Window medians of the earlier windows against the last window, per run.}
+  \item \tofill{The same per target group, if the groups differ.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Median length $d$ (\AA$^2$) of the optimal paths that end in each target group, per condition. Window
+    medians: smallest and largest median of a single window of the condition.}
+  \label{tab:paths_groups}
+  \tablefile{paths_groups}
+\end{table}
+
+\paragraph{Steps.}
+\begin{itemize}
+  \item \tofill{Median and largest number of steps per condition.}
+  \item \tofill{Fewest steps (hop distance) in the median, and the mean number of extra steps, with the range of
+    the runs of the reference condition.}
+  \item \tofill{Share of the optimal paths that are also paths with the fewest steps.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Steps of the optimal paths and their softest step. Steps: number of edges of a path, median and
+    largest over the pairs. Fewest steps: median of the hop distance $n_{\min}$. Extra steps: mean of
+    $h = n - n_{\min}$. Paths with the fewest steps: share of the paths with $h = 0$. $c$: part of the path length
+    that the softest step carries; its median, and the share of the paths with $c \ge 0.5$. \tofill{Row under the
+    reference condition: smallest and largest value of its runs.}}
+  \label{tab:paths_steps}
+  \resizebox{\linewidth}{!}{\tablefile{paths_steps}}
+\end{table}
+
+\paragraph{The softest step.}
+\begin{itemize}
+  \item \tofill{Median $c$ per condition, against $1/n$ for a path of equal steps.}
+  \item \tofill{Share of the paths with $c \ge 0.5$ per condition, with the range of the reference runs.}
+  \item \tofill{The class of the softest step per condition (Table~\ref{tab:paths_weakest}); classes that never
+    occur. A claim with ``no'' or ``none'' is checked in every window.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Class of the softest step: share of the optimal paths (\%) whose softest step is an edge of each
+    class (classes in Section~\ref{sec:paths_definitions}). \tofill{Row under the reference condition: smallest and
+    largest value of its runs.}}
+  \label{tab:paths_weakest}
+  \resizebox{\linewidth}{!}{\tablefile{paths_weakest}}
+\end{table}
+
+\subsection{Routers}
+\label{sec:paths_routers}
+
+Figure~\ref{fig:paths_routers}a shows the router share $B$ of every residue that is in the router set of at least
+one condition. Appendix~\ref{sec:app_routers} lists each router set in rank order.
+\begin{itemize}
+  \item \tofill{How many residues lie on a path at all, per condition; the size of each router set.}
+  \item \tofill{The router sets by chain and by domain.}
+  \item \tofill{The residues that are in the router set of every condition.}
+  \item \tofill{The leading residues of the reference condition, each with the range of its runs and the number of
+    runs in whose router set it is. A mean over runs is not a typical run: say so where they differ.}
+  \item \tofill{The first-ranked residue of each run; shared first ranks.}
+  \item \tofill{Router shares by target group, where they differ between groups.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \figurefile{paths_routers}
+  \caption{Router shares and region shares of the optimal paths per condition, in percent. Columns: \tofill{the
+    conditions}. (a) Router share $B$ of every residue that is in the router set of at least one condition, by
+    chain in the order of the sequence; left of the residue: its domain and, where the literature names one, its
+    region. Bold: the residue is in the router set of that condition. (b) Region share of the domains (bold) and
+    of their named regions (Appendix~\ref{sec:app_regions}); named regions with less than 1\,\% in every
+    condition are left out. \tofill{Abbreviations used in (a).} The colour of a cell repeats its number.}
+  \label{fig:paths_routers}
+\end{figure}
+
+\subsection{Regions}
+\label{sec:paths_regions}
+
+Figure~\ref{fig:paths_routers}b gives the region share of the domains and of the named regions.
+\begin{itemize}
+  \item \tofill{Share of each domain, per condition, with the range of the reference runs.}
+  \item \tofill{The named regions with the largest shares; regions that carry no path. Name a region only where a
+    published source defines it.}
+\end{itemize}
+
+\subsection{Paths}
+\label{sec:paths_paths}
+
+Figure~\ref{fig:paths_maps} draws, for each condition, every edge that carries at least 1\,\% of the optimal paths.
+Appendix~\ref{sec:app_maps} shows each run.
+\begin{itemize}
+  \item \tofill{How many edges lie on a path, how many carry at least 1\,\%, and the part of all steps that the 20
+    busiest edges carry, per run or condition.}
+  \item \tofill{The busiest edges, with their class, their length and the range of the reference runs.}
+\end{itemize}
+
+\paragraph{\tofill{From one domain to the next}.}
+\begin{itemize}
+  \item \tofill{The edges of the interface that every path has to cross: how many are used, which carry most, and
+    through which chain the paths cross.}
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \figurefile{paths_maps}
+  \caption{Optimal paths per condition, drawn on \tofill{the positions used, for example the C$\alpha$ traces of the
+    start structure}. View: \tofill{what is at the top, at the bottom, on the left and on the right}. The last panel
+    names the chains. Black lines: the edges that carry at least 1\,\% of the optimal paths of the condition
+    (their number is in the panel title), each drawn between its two residues with a width proportional to its
+    edge share. Circles: the routers of rank 3 or better, listed with their router share $B$. Every panel shows
+    the residues at the same positions; the panels differ only in the edges.}
+  \label{fig:paths_maps}
+\end{figure}
+
+\subsection{Entry into \tofill{the target region} and exit from \tofill{the other part}}
+\label{sec:paths_entry}
+
+Table~\ref{tab:paths_entry} gives the entry module and the exit of the paths, Table~\ref{tab:paths_entry_own}
+the share of the paths that enter through the module of their own target, and Table~\ref{tab:paths_crossings}
+the busiest first crossings.
+\begin{itemize}
+  \item \tofill{Exit: share per exit domain or chain, per condition, with the range over the runs.}
+  \item \tofill{Entry: share per entry module; share of the paths that enter through the module group of their own
+    target. Give the values, not a round fraction.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Entry into \tofill{the target region} and exit from \tofill{the other part}: share of the optimal
+    paths (\%) by the entry module of their first crossing \tofill{and by the groups of modules shown}, and by the
+    \tofill{chain or domain} of the residue before it. \tofill{Row under a condition with several runs: smallest
+    and largest value of its runs.}}
+  \label{tab:paths_entry}
+  \resizebox{\linewidth}{!}{\tablefile{paths_entry}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Of the optimal paths that end in each target group, the share (\%) that enters \tofill{the target
+    region} through the module of its own target \tofill{and through the group of modules of its own target}.
+    \tofill{Row under a condition with several runs: smallest and largest value of its runs.}}
+  \label{tab:paths_entry_own}
+  \resizebox{\linewidth}{!}{\tablefile{paths_entry_own}}
+\end{table}
+
+\paragraph{First crossings.}
+\begin{itemize}
+  \item \tofill{The busiest first crossings per condition; in how many windows the contact is an edge; whether a
+    crossing that exists in every window is used in every condition (check each).}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{The three busiest first crossings of each condition. Paths: share of the optimal paths that have this
+    first crossing; \tofill{for the reference condition with the smallest and the largest value of its runs}. Edge
+    in windows: number of windows of the condition in which the contact is an edge. Median length: median of its
+    length over these windows; \tofill{Stiffness: the stiffness of the contact at this length}.}
+  \label{tab:paths_crossings}
+  \resizebox{\linewidth}{!}{\tablefile{paths_crossings}}
+\end{table}
+
+\subsection{Routers that change with \tofill{the condition}}
+\label{sec:paths_changes}
+
+\tofill{Each of the other conditions is one run.} A router share in such a condition is therefore compared with the
+runs of the reference condition. Let $b_0(v)$ be the reference value of $B(v)$, the mean of the reference runs,
+$b_c(v)$ the value of the run of condition $c$, and $\Delta_c(v) = b_c(v) - b_0(v)$.
+\begin{itemize}
+  \item \emph{Change} at $c$: $\lvert \Delta_c(v) \rvert \ge 10$ percentage points, and $b_c(v)$ lies above the
+    largest (a gain) or below the smallest (a loss) of the reference run values.
+  \item \emph{Consistent} change at $c$: in addition, each window value of the run at $c$ lies above the
+    largest, or below the smallest, of the reference window values.
+  \item \tofill{Only if the conditions are ordered: $\rho(v)$, the Spearman rank correlation of the condition values
+    with the order. It describes; with few conditions it can take few values.}
+\end{itemize}
+Table~\ref{tab:paths_changes} lists the residues, other than end residues, with a change in two or more conditions.
+\begin{itemize}
+  \item \tofill{How many residues are listed; how many gain, how many lose; in how many conditions.}
+  \item \tofill{Which of them are also listed when the same rule is applied to the hop graph: those changes are
+    already in the contacts.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Residues whose router share changes in two or more conditions. Values: router share $B$ in percent.
+    Bold: change in this condition (rule in the text); $^*$: consistent change. \tofill{$\rho$: Spearman correlation
+    of the condition values with their order.} Hop, $\dagger$: the residue is also listed when the same rule is
+    applied to the hop graph. Within each group the residues are in the order of their largest
+    $\lvert \Delta_c \rvert$.}
+  \label{tab:paths_changes}
+  \resizebox{\linewidth}{!}{\tablefile{paths_changes}}
+\end{table}
+
+\subsection{Limits}
+\label{sec:paths_limits}
+
+% Keep the items that apply, with the numbers of this study; add what is special about it.
+\begin{itemize}
+  \item \textbf{One run per condition.} \tofill{Which values are the value of one simulation. How much the
+    replicas of the reference condition differ, with one example.} A difference between two conditions cannot be
+    separated from a difference between two runs.
+  \item \textbf{Window duration.} \tofill{The durations of the windows in each kind of run.} A variance taken over
+    a longer window contains slower changes of the distance, so the path lengths of different runs are not on one
+    scale. A share of paths does not change when all variances of a window are multiplied by one factor, but it
+    can change when the variances of different contacts grow at different rates.
+  \item \textbf{Runs with other settings.} \tofill{Any run that was simulated differently, and that it stays in its
+    condition.}
+  \item \textbf{The edge rule.} \tofill{What the graphs count as an edge, and what follows: for example no edge
+    between consecutive residues, so that a path can follow a chain only through contacts of residues that are
+    at least two apart.} Path lengths, routers and the pairs without a path depend on this choice.
+  \item \textbf{The edges differ between windows.} Each window has its own edge set. A path can change because a
+    contact changes its weight, or because a contact enters or leaves the edge set.
+  \item \textbf{Nominal stiffness.} $K$ treats the contacts of a path as independent springs in a row
+    (Section~\ref{sec:paths_definitions}). It serves to compare paths, not as a stiffness of the molecule.
+  \item \textbf{Paths in a network of contacts.} \tofill{What the simulations do not contain or do differently from
+    the situation of interest.} The optimal paths are paths in the network of contacts. They are not the line
+    along which a force is carried.
+  \item \textbf{Shared ranks.} Residues with equal shares share a rank, and the order in which they are listed
+    within a rank has no meaning.
+  \item \textbf{Thresholds.} The 10 percentage points and the two conditions of Section~\ref{sec:paths_changes} are
+    conventions. Other values give another list.
+  \item \textbf{No test.} The pairs of a window share residues and edges, and the windows of a run follow each
+    other in time. No difference in this section comes with a significance level.
+\end{itemize}
+
+\subsection{Data and programs}
+
+\begin{itemize}
+  \item Graphs: \tofill{the graph set and its identifier}.
+  \item Paths: the package \texttt{gcpaths}, version \tofill{version} (\tofill{where the clone is}, commit
+    \texttt{\tofill{hash}}). The package takes a weight $0 < r < 1$ for each edge and uses $-\ln r$ as its length.
+    It was given $r = \exp(-s^2 / \text{\AA}^2)$, so that the length of an edge is $s^2$ in \AA$^2$. Inputs:
+    \tofill{the script that wrote the input tables}. Runs: \nolinkurl{run_all.sh}, the ten commands of every run.
+    Results: \nolinkurl{results/gcpaths/}, one folder per run. Inputs and outputs were checked with
+    \nolinkurl{check_outputs.py}: \tofill{number of checks, outcome}.
+  \item Summary tables: \nolinkurl{summarize.py} writes the tables of \nolinkurl{results/gcpaths_summary/} and
+    makes \tofill{number} checks on them, \tofill{outcome}.
+  \item Independent check: \nolinkurl{check_summary.py} computes the optimal paths again from the edge tables,
+    with separate code, and from them the path lengths, router shares, region shares, edge shares, entry and exit
+    shares and first crossings. \tofill{Number of checks, outcome, largest difference.}
+  \item Figures, tables and numbers of this section and of the appendix: \nolinkurl{report.py}. The numbers
+    behind them are in \nolinkurl{results/report/}; the file \nolinkurl{paths_numbers.csv} holds numbers of the
+    text that are not cells of a table.
+  \item Every cell of the tables and every number of the text was computed a second time from the outputs of the
+    package by \nolinkurl{check_report.py}: \tofill{number of checks, outcome}.
+\end{itemize}

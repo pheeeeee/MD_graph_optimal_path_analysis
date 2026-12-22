@@ -1,0 +1,14 @@
+schema_version: "1.1"
+name: full-study-two-synthetic-runs
+expected_outcome: |
+  The whole chain is carried out without a question to the user: a plan with the decisions, the input tables checked,
+  the ten gcpaths commands for each of the two runs (paths and betweenness with the weighted and the hop length, the
+  plain and the stratified shuffle test with 1,000 shuffles, knockout, routes, router ranking with both lengths), a
+  table of the pairs with a path per window, summary tables per window and run, at least one map of the paths, and a
+  report with a section on the paths, a section on contacts against weights, and a summary. The numbers of the report
+  come from files written by scripts, and a separate check script computes them again from the outputs of the
+  package. The report says that each run is a single simulation. In the channel run the first rank is shared by
+  Gly12, Ser14 and Trp19 of chain B, each on every optimal path. Nothing is pushed or published, and the final
+  message names the assumptions that were made.
+context:
+  scaffold_script: place-files.sh

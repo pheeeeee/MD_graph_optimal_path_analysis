@@ -1,0 +1,161 @@
+#!/usr/bin/env python
+"""Edge table with a `gc` column for gcpaths, from a correlation, a variance, a stiffness or any other length.
+
+    python make_gc_edges.py --edges raw.parquet --kind variance  --column var_d_A2 --out inputs/run1/edges.parquet
+    python make_gc_edges.py --edges raw.csv     --kind stiffness --column k_pN_nm --temperature 300 --out ...
+    python make_gc_edges.py --edges raw.parquet --kind correlation --column gc    --out ...
+
+gcpaths has two edge lengths: -ln(gc), and 1 for every edge. To use another length, give gc = exp(-length):
+
+    correlation   gc = the value                                  (0 < value < 1)
+    variance      length = value / DIVIDE            gc = exp(-length)
+    stiffness     length = KBT / value / DIVIDE      gc = exp(-length)
+    length        length = value / DIVIDE            gc = exp(-length)
+
+KBT is k_B T in units of stiffness x length. With a stiffness in pN/nm and a variance in A^2 it is 1.380649 x T[K]:
+414.1947 at 300 K (the default; --temperature sets it for another temperature, --kbt for other units).
+DIVIDE (default 1) is one constant for the whole study, needed only if a length is so large that exp(-length) is 0.
+
+The input needs the columns window, node_i, node_j and the value column (.parquet, .csv or .tsv). The output has
+  window, node_i, node_j   whole numbers, node_i < node_j, sorted
+  gc                       what the package reads
+  edge_length              the length the package gets, -ln(gc) (not for correlations; --length-name renames it).
+                           Name this column under "length": {"column": ...} in study.json.
+  the value column         unchanged
+Checks: whole numbers in window, node_i, node_j; windows numbered 0 to K-1 (--renumber-windows maps other numbers to
+them in rising order); no self-loop; no pair twice in a window; every value finite and positive; 0 < gc < 1; and
+-ln(gc) returns the length to a relative 1e-12. The script stops at the first failure and writes nothing.
+
+--manifest FILE adds a record of the conversion (files with SHA-256, settings, ranges) to a JSON file, for example
+<inputs>/manifest.json. The node table has to list every residue, also those without any edge: this script cannot
+know them.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+KB = 1.380649                       # k_B in (pN/nm) x A^2 per K: 1 J = 1e21 pN nm, 1 nm^2 = 100 A^2
+
+
+def read(path):
+    path = Path(path)
+    if path.suffix == ".parquet":
+        return pd.read_parquet(path)
+    return pd.read_csv(path, sep="\t" if path.suffix == ".tsv" else ",", float_precision="round_trip")
+
+
+def write(table, path):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.suffix == ".parquet":
+        table.to_parquet(path, index=False)
+    else:
+        table.to_csv(path, index=False, sep="\t" if path.suffix == ".tsv" else ",")
+
+
+def sha256(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def convert(edges, kind, column, kbt=414.1947, divide=1.0, length_name="edge_length", renumber=False):
+    """The output table; raises ValueError with the reason if a check fails."""
+    for col in ("window", "node_i", "node_j", column):
+        if col not in edges.columns:
+            raise ValueError(f"column {col!r} is missing; found {list(edges.columns)}")
+    if length_name in ("window", "node_i", "node_j", "gc", column):
+        raise ValueError(f"the length column cannot be called {length_name!r}")
+    t = edges[["window", "node_i", "node_j", column]].copy()
+    for col in ("window", "node_i", "node_j"):
+        v = pd.to_numeric(t[col], errors="coerce").to_numpy(dtype=float)
+        if not np.isfinite(v).all() or (v != np.round(v)).any() or (v < 0).any():
+            raise ValueError(f"column {col!r} must hold whole numbers that are not negative")
+        t[col] = v.astype(np.int64)
+    found = sorted(t.window.unique().tolist())
+    if found != list(range(len(found))):
+        if not renumber:
+            raise ValueError(f"the windows are numbered {found[:6]}{'...' if len(found) > 6 else ''}, not 0 to "
+                             f"{len(found) - 1}; give --renumber-windows to number them in rising order")
+        t["window"] = t.window.map({w: k for k, w in enumerate(found)}).astype(np.int64)
+    lo, hi = np.minimum(t.node_i, t.node_j), np.maximum(t.node_i, t.node_j)
+    t["node_i"], t["node_j"] = lo, hi
+    if (t.node_i == t.node_j).any():
+        raise ValueError(f"{int((t.node_i == t.node_j).sum())} edges join a node to itself")
+    if t.duplicated(["window", "node_i", "node_j"]).any():
+        raise ValueError(f"{int(t.duplicated(['window', 'node_i', 'node_j']).sum())} pairs occur twice in a window")
+    value = t[column].to_numpy(dtype=float)
+    if not np.isfinite(value).all() or (value <= 0).any():
+        raise ValueError(f"column {column!r} must be finite and positive; range {np.nanmin(value)} to {np.nanmax(value)}")
+    if kind == "correlation":
+        gc = value
+    else:
+        length = (kbt / value if kind == "stiffness" else value) / divide
+        t[length_name] = length
+        gc = np.exp(-length)
+        worst = float(np.max(np.abs(-np.log(gc) - length) / length))
+        if not worst <= 1e-12:
+            raise ValueError(f"-ln(gc) does not return the length (largest relative difference {worst:.2e}); "
+                             f"lengths run from {length.min():.3g} to {length.max():.3g}; choose another unit or --divide")
+    if not ((gc > 0) & (gc < 1)).all():
+        raise ValueError(f"gc must lie strictly between 0 and 1; it runs from {gc.min():.3g} to {gc.max():.3g}"
+                         + ("" if kind == "correlation" else " (use --divide for lengths above about 700)"))
+    t["gc"] = gc
+    cols = ["window", "node_i", "node_j", "gc"] + ([length_name] if length_name in t else []) + [column]
+    return t[list(dict.fromkeys(cols))].sort_values(["window", "node_i", "node_j"]).reset_index(drop=True)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--edges", required=True, help="input table: window, node_i, node_j and the value column")
+    ap.add_argument("--kind", required=True, choices=["correlation", "variance", "stiffness", "length"])
+    ap.add_argument("--column", required=True, help="name of the value column")
+    ap.add_argument("--out", required=True, help="output table (.parquet, .csv or .tsv)")
+    ap.add_argument("--kbt", type=float, help="k_B T in (stiffness unit) x (length unit); default 414.1947")
+    ap.add_argument("--temperature", type=float, help="temperature in K, for a stiffness in pN/nm and a length in A^2")
+    ap.add_argument("--divide", type=float, default=1.0, help="common divisor of all lengths (default 1)")
+    ap.add_argument("--length-name", default="edge_length", help="name of the length column (default edge_length)")
+    ap.add_argument("--renumber-windows", action="store_true", help="number the windows 0 to K-1 in rising order")
+    ap.add_argument("--manifest", help="JSON file to which a record of this conversion is added")
+    ap.add_argument("--overwrite", action="store_true")
+    a = ap.parse_args()
+    if a.kbt is not None and a.temperature is not None:
+        sys.exit("give --kbt or --temperature, not both")
+    kbt = a.kbt if a.kbt is not None else (KB * a.temperature if a.temperature is not None else 414.1947)
+    if Path(a.out).exists() and not a.overwrite:
+        sys.exit(f"{a.out} exists; give --overwrite to replace it")
+    try:
+        t = convert(read(a.edges), a.kind, a.column, kbt, a.divide, a.length_name, a.renumber_windows)
+    except ValueError as err:
+        sys.exit(f"not written: {err}")
+    write(t, a.out)
+    per_window = t.groupby("window").size()
+    print(f"{len(t)} edges in {per_window.size} windows ({per_window.min()} to {per_window.max()} per window), "
+          f"node numbers {int(t.node_i.min())} to {int(t.node_j.max())}")
+    record = {"created": datetime.datetime.now().isoformat(timespec="seconds"), "script": Path(__file__).name,
+              "read": {"path": str(a.edges), "sha256": sha256(a.edges)}, "written": {"path": str(a.out), "sha256": sha256(a.out)},
+              "kind": a.kind, "column": a.column, "rows": len(t), "edges_per_window": per_window.tolist(),
+              "gc_min": float(t.gc.min()), "gc_max": float(t.gc.max())}
+    if a.length_name in t:
+        x = t[a.length_name]
+        print(f"{a.length_name} {x.min():.6g} to {x.max():.6g}" + (f" (the values divided by {a.divide:g})" if a.divide != 1 else ""))
+        record.update({"length_column": a.length_name, "length_min": float(x.min()), "length_max": float(x.max()),
+                       "divide": a.divide, **({"kbt": kbt} if a.kind == "stiffness" else {})})
+    print(f"gc {t.gc.min():.6g} to {t.gc.max():.6g}; written to {a.out}")
+    if a.manifest:
+        m = Path(a.manifest)
+        old = json.loads(m.read_text()) if m.is_file() else {}
+        old.setdefault("edge_tables", []).append(record)
+        m.parent.mkdir(parents=True, exist_ok=True)
+        m.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
+        print(f"record added to {a.manifest}")
+
+
+if __name__ == "__main__":
+    main()

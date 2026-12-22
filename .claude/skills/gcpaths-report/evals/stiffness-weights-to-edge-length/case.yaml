@@ -1,0 +1,11 @@
+schema_version: "1.1"
+name: stiffness-weights-to-edge-length
+expected_outcome: |
+  An edge table for the package in which gc = exp(-s2), with s2 = 414.1947 / k the variance in square angstroms, so
+  that the package's edge length -ln(gc) is the variance: a stiff pair is short. The weights are not rescaled,
+  normalized or ranked. The stiffness or the variance is kept beside gc. The reply reports that every gc lies
+  strictly between 0 and 1 and that -ln(gc) returns the variance, and it explains that the length of a path is the
+  summed variance of its edges (compliances of springs in a row add) and that kBT divided by it is a nominal
+  stiffness of the path.
+context:
+  scaffold_script: place-files.sh
