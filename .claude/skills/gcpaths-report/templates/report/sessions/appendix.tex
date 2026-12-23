@@ -16,7 +16,7 @@ residues lie in one of them}; the other residues are named by their domain alone
   \caption{Named regions: residues (\tofill{which numbering}) and source. \tofill{Each source in full: authors,
     journal, volume, page, year, or the numbering scheme. What a row with two sources means.}}
   \label{tab:app_regions}
-  \resizebox{\linewidth}{!}{\tablefile{app_regions}}
+  \fittable{app_regions}
 \end{table}
 
 \clearpage
@@ -41,6 +41,9 @@ Sections~\ref{sec:paths} and~\ref{sec:contacts} for each residue.
 
 % One table per condition, on landscape pages. The file names are app_routers_<condition>, with every run of
 % characters that are not letters or digits in the name of the condition replaced by _ ("5 mM": 5_mM).
+% Repeat the table block for every condition, each on a page of its own: with \clearpage between two tables.
+% Without it LaTeX moves the later tables to float pages that are not turned, and cuts them at the page edge
+% without any warning in the log.
 \begin{landscape}
 \begin{table}[!htbp]
   \centering
@@ -49,7 +52,8 @@ Sections~\ref{sec:paths} and~\ref{sec:contacts} for each residue.
   \label{tab:app_routers_CONDITION}
   \resizebox{\linewidth}{!}{\tablefile{app_routers_CONDITION}}
 \end{table}
-% \tofill{... repeat for every condition ...}
+% \clearpage
+% \begin{table}[!htbp] ... the next condition ... \end{table}
 \end{landscape}
 
 \clearpage
@@ -92,10 +96,11 @@ paths (Section~\ref{sec:paths_length}).
 \begin{table}[htbp]
   \centering
   \caption{The windows. Time: first and last frame of the window. Pairs with a path: of the \tofill{number} pairs
-    of a source and a target. $d$: summed variance of the optimal path, median over the pairs of the window; $K$:
-    path stiffness at this median. Steps: median number of edges of an optimal path.}
+    of a source and a target. $d$: \ifstiffness summed variance\else length\fi{} of the optimal path, median over
+    the pairs of the window\ifstiffness; $K$: path stiffness at this median\fi. Steps: median number of edges of an
+    optimal path.}
   \label{tab:app_windows}
-  \resizebox{\linewidth}{!}{\tablefile{app_windows}}
+  \fittable{app_windows}
 \end{table}
 
 \clearpage
@@ -112,5 +117,5 @@ that do not have it as an end (Eq.~\ref{eq:B}).
   \caption{Sources and targets with a router share $B$ of at least 10\,\% in at least one condition. Values: $B$
     in percent. \tofill{A condition with several runs: mean of its runs, and their smallest and largest value.}}
   \label{tab:app_end_residues}
-  \resizebox{\linewidth}{!}{\tablefile{app_end_residues}}
+  \fittable{app_end_residues}
 \end{table}

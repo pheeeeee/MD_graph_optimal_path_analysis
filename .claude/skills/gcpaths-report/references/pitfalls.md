@@ -57,6 +57,14 @@ in the final message when it touches what the user believes about their data.
   conditions, and the hop graph is one graph for all runs: what the comparison with the hop graph says about one
   run it says about all, and the column "also with the hop length" of the table of changes stays empty by
   construction. Say it once where the data are described, and under Limits.
+- **Contacts that separate the conditions** (`contacts`, table `graph_contacts.csv`). If a few contacts are much
+  shorter or longer in every run of a condition than in every run of the reference, the difference between the
+  conditions is already in the graphs that were handed over. The path analysis then shows whether these contacts
+  lie on the routes and whether the optimal paths follow them; it cannot say why their weights differ. Give the
+  contacts in the report, as a table when they are few, and say this in the limits and in the final message. With
+  one run per condition the same table lists differences between two runs, and many of them are noise.
+- **Runs with fewer windows** (`windows`). Each run is averaged over its own windows, so the scripts need no
+  change. The report says which run has fewer and, if known, why.
 - **A value that repeats** (`repeated length`, `few lengths`). Weights measured in a simulation do not repeat. One
   value on many edges at an end of the range is a limit that was set when the graphs were built: the true weights
   lie beyond it, and the report says so. Weights rounded to few digits repeat everywhere and make optimal paths
@@ -65,8 +73,10 @@ in the final message when it touches what the user believes about their data.
   will have no path, and whether a window has none at all. What to do is in the next part.
 - **Classes that do not separate the weights** (`classes`). The stratified shuffle keeps the difference between the
   edges inside a `part` and the edges between parts. If the two do not differ, or another grouping of the residues
-  separates the weights better, the test says little. Decide `part` with the table of the script before the first
-  run (`inputs.md`, section 3).
+  separates the weights better, the test says little. And if the class "between parts" mixes the stiff interfaces
+  inside a structural unit with the few soft interfaces between units, which every path has to cross, shuffled
+  paths come out shorter than observed ones for that reason alone. Decide `part` with the table of the script
+  before the first run, and run a second choice where a conclusion depends on it (`inputs.md`, section 3).
 
 ## Missing paths
 

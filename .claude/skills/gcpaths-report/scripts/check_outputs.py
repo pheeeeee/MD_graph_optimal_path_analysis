@@ -25,6 +25,8 @@ It computes no path: check_summary.py does that. The checks:
                  of both shuffle tables; the entry shares of every pair sum to 1
 
 Writes <out>/checks.csv (check, run, item, passed, detail) and prints the failed checks. Exit status 1 if one fails.
+With --inputs-only the table is <out>/checks_inputs.csv, so that a later look at the inputs does not replace the
+record of the output checks.
 The notes on pairs of runs go to <out>/notes.csv as well as to the screen; describe_graphs.py says more about the
 graph set. Default <out>: the check folder beside the summary folder, named after it (results/gcpaths_summary gives
 results/gcpaths_check), so that a second study file in the same project has a check folder of its own. The table of
@@ -260,14 +262,15 @@ def main():
     notes = compare_runs(edge_tables)
     t = pd.DataFrame(ROWS)
     out.mkdir(parents=True, exist_ok=True)
-    t.to_csv(out / "checks.csv", index=False)
+    table = out / ("checks_inputs.csv" if args.inputs_only else "checks.csv")
+    t.to_csv(table, index=False)
     pd.DataFrame({"note": notes}).to_csv(out / "notes.csv", index=False)
     bad = t[~t.passed]
     for r in bad.itertuples():
         print(f"FAILED {r.check} | {r.run} | {r.item} | {r.detail}")
     for note in notes:
         print("NOTE", note + ": are these independent simulations? (references/pitfalls.md, runs that agree too well)")
-    print(f"{len(t)} checks on {len(runs)} runs, {len(bad)} failed -> {out / 'checks.csv'}")
+    print(f"{len(t)} checks on {len(runs)} runs, {len(bad)} failed -> {table}")
     if not args.inputs_only:
         print(f"package version {shared.get('version')}, {shared.get('n_shuffles')} shuffles per window and test")
     sys.exit(1 if len(bad) else 0)

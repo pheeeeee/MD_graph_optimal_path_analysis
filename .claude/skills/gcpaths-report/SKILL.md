@@ -52,7 +52,7 @@ of it (`references/adapting.md`, section 1).
 
 Work through them in order. Each stage ends in a gate: something you check before going on, because a mistake that
 slips past a gate is found again only much later, in a number that does not add up. `S/` stands for `scripts/` of
-this skill; every script reads `study.json` in the study folder.
+this skill; from `check_outputs.py` on, every script reads `study.json` in the study folder.
 
 | # | Stage | You produce | With | Gate before the next stage | Detail |
 |---|---|---|---|---|---|
@@ -116,8 +116,11 @@ report", "check the numbers of section 2" each cover one or two stages.
 
 ## Decisions already made
 
-These came up the first time and were settled by the user. Treat them as defaults; do not ask about them again.
-The reason is given with each, so that you can tell when a case really is different.
+Most of these came up when the workflow was first carried out and were settled by the user. The rows marked †
+were added later, from tests of this skill on other data: they are defaults of the skill, not the user's word.
+Treat all of them as defaults and do not stop to ask about them; list every † default that you applied among the
+assumptions of your final message, so that the user can decide otherwise. The reason is given with each, so that
+you can tell when a case really is different.
 
 | Question | Default | Why |
 |---|---|---|
@@ -127,14 +130,17 @@ The reason is given with each, so that you can tell when a case really is differ
 | Add or remove edges (for example between consecutive residues) | no: use the graph set as it is, state its edge rule in the report and what follows from it | the graphs are an input; changing them is a different study |
 | Sources and targets | those of the earlier study of the same system, if there is one; otherwise the two sets named in the request | results are only comparable between studies on the same end sets |
 | Target groups | one group per chain (or subunit) that holds targets | knockouts and entry shares are then reported per subunit and for all |
-| Labels that come with the data (a node table with `part`, `domain`, `module`; groups of targets) | use them as given; the defaults of this skill apply where the data give none. Say which classes the stratified shuffle used, and if a conclusion depends on them, run the other choice beside it and report both | whoever built the tables knows the structure, and the classes of the shuffle can change its result |
+| Labels that come with the data (a node table with `part`, `domain`, `module`; groups of targets) † | use them as given; the defaults of this skill apply where the data give none. Say which classes the stratified shuffle used, and if a conclusion depends on them, run the other choice beside it and report both | whoever built the tables knows the structure, and the classes of the shuffle can change its result |
 | Which runs | every run of the graph set, one at a time; a run is one simulation with all its windows | windows of one run are averaged; runs are never pooled before that |
 | Conditions | replicas of the same condition form one condition (mean, and the smallest and largest run); a single run is its own condition | the spread between replicas is the only measure of how much runs differ |
 | Reference condition | the condition with replicas that the others are meant to be compared with (unperturbed, wild type, control) | a share of another condition is judged against the replicas, not against their mean alone |
 | Contacts only | always repeat paths, betweenness and router ranking with `--length unit` (the hop graph) | it separates what the weights add from what the contact pattern already gives |
 | Shuffle tests | 1,000 shuffles, plain and stratified, seed 0, the run name as `--key`, `--check-exact 10` | enough for p-values down to 0.001; the key keeps runs independent |
-| Classes of the stratified shuffle | `part` = the chain, unless the table of `describe_graphs.py` shows a grouping of the residues that separates the weights clearly better; then that grouping, stated as your choice (`references/inputs.md`, section 3) | the test asks whether a result survives when the largest known difference in weight is kept, so the classes have to be that difference; with classes that do not differ it only repeats the plain shuffle |
-| Two runs that share most of their weights | keep the run under the condition it was given, do not count it as a replica, say so wherever conditions are compared, and put it first in the final message | the labels are the user's; runs that are not independent confirm nothing about each other (`references/pitfalls.md`) |
+| Classes of the stratified shuffle † | `part` = the chain (the default that the user confirmed in the first study), unless the table of `describe_graphs.py` shows a grouping of the residues that separates the weights clearly better; then that grouping, stated as your choice. Whenever that script prints a note on the classes, or `part` is a grouping of your own, run the other grouping as a second set (`second_classes.py`) and show both where they differ (`references/inputs.md`, section 3) | the test asks whether a result survives when the largest known difference in weight is kept, so the classes have to be that difference; and whether a conclusion depends on the classes is known only from the second result |
+| Target region when the targets lie in some chains of a larger unit † | the whole unit, with the chain as module | a path that enters the unit through a chain without targets is then seen as such |
+| No residue positions † | look for a structure first; if there is none, leave the maps out and say so. A layout computed from the contacts is allowed only if the text and every caption call it schematic | a picture that looks like a structure and is not one misleads |
+| Nobody says how the graphs were built † | write that it is not documented, name what a reader would need, ask for it in the final message | the edge rule decides which paths exist; guessing it from the numbers is an invention |
+| Two runs that share most of their weights † | keep the run under the condition it was given, do not count it as a replica, say so wherever conditions are compared, and put it first in the final message | the labels are the user's; runs that are not independent confirm nothing about each other (`references/pitfalls.md`) |
 | Knockout, routes | with the weighted length; no per-pair knockout table | the per-pair table is large and not needed for the summaries |
 | Router set | residues of rank 20 or better; equal values share a rank | the package's own rule; a set can therefore hold more than 20 |
 | A change between conditions | a share differs by 10 percentage points or more and lies beyond every run of the reference | below that, runs of one condition differ as much |
@@ -220,7 +226,8 @@ Everything else: decide, write the decision down, continue.
 | `references/pitfalls.md` | before stages 3, 6 and 8: what went wrong before, and how to avoid it |
 | `scripts/make_node_tables.py` | stage 3: `nodes.csv` and `endpoints.csv` from a table of the residues and the end sets as residue ranges |
 | `scripts/make_gc_edges.py` | stage 3: an edge table with a correlation, a variance or a stiffness into the table the package reads; `--verify` compares an existing table with the raw one |
-| `scripts/describe_graphs.py` | stage 3: the graphs in numbers before any run, the classes of the stratified shuffle, and notes on what limits the study |
+| `scripts/describe_graphs.py` | stage 3: the graphs in numbers before any run, the classes of the stratified shuffle, the contacts that separate the conditions, and notes on what limits the study |
+| `scripts/second_classes.py` | stage 3: a second set of input tables and a second study file for another choice of shuffle classes |
 | `scripts/run_all.sh` | stage 4: the ten commands of one run, restartable, with the guards |
 | `scripts/check_outputs.py` | stages 3 and 5: checks of the input tables, the manifests and the consistency of the outputs |
 | `scripts/reachability.py` | stage 5: pairs with and without a path per window, with the reason and the residues concerned |

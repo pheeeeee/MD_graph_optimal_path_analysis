@@ -29,7 +29,11 @@ The maps need one position per residue: a table `node, x, y, z`, named in `study
 - mean positions over a trajectory: `python plotting/path_maps.py positions --topology top.pdb --trajectory
   traj.xtc --nodes nodes.csv --out maps` (needs MDAnalysis).
 
-Say in the caption which. Without positions the maps are left out; the other figures do not need them.
+Say in the caption which. A project with simulations has a structure, so look for one before you conclude that
+there are no positions. If there really is none, leave the maps out and say so in the report: `report.py` then
+writes the other figures, which do not need positions. A layout computed from the contacts alone is allowed in
+their place if you want a picture, on one condition: the text and every caption say that it is a schematic layout
+and not a structure, and that a distance in it is not a distance in the molecule.
 
 One view serves every map. "Up" points from the targets to the sources. "Right" is the widest direction of the
 structure perpendicular to that, unless `study.json` names the chains that should lie left and right (`"view":
@@ -37,7 +41,11 @@ structure perpendicular to that, unless `study.json` names the chains that shoul
 a view in which the parts of the structure that matter do not hide each other, and keep it for all figures.
 
 Other settings of the block `report`: `names` (the words for sources, targets and the two sides of the target
-region), `chain_colors`, `chain_order`, `domain_order`, `map_color_column`, and `map_traces`.
+region), `chain_colors`, `chain_order`, `domain_order`, `map_color_column`, `map_traces`, `positions_unit` and
+`map_scale_bar`. The maps of each run colour the residues by `map_color_column` (default: `part`); with more than
+about five values their legend is wider than the figure, so colour by a column with few values. They carry a scale
+bar of 50 units of the positions when the positions are a structure and none when they are a schematic layout.
+With up to three conditions the condition maps and the panel that names the chains stand in one row.
 
 **Traces or dots.** The maps join the residues of a chain in the order of the node table, which draws the backbone
 when the positions come from a structure. In a schematic layout, in which neighbours in the sequence are not

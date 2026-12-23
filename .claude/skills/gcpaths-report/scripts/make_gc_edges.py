@@ -5,6 +5,8 @@
     python make_gc_edges.py --edges raw.csv     --kind stiffness --column k_pN_nm --temperature 300 --out ...
     python make_gc_edges.py --edges raw.parquet --kind correlation --column gc    --out ...
     python make_gc_edges.py --edges raw.csv     --kind stiffness --column k_pN_nm --out ... --verify
+    python make_gc_edges.py --edges all_runs.parquet --run-column simulation --run run1 --window-column block \
+           --i-column res_a --j-column res_b --kind correlation --column gcorr --renumber-windows --out ...
 
 gcpaths has two edge lengths: -ln(gc), and 1 for every edge. To use another length, give gc = exp(-length):
 
@@ -17,15 +19,19 @@ KBT is k_B T in units of stiffness x length. With a stiffness in pN/nm and a var
 414.1947 at 300 K (the default; --temperature sets it for another temperature, --kbt for other units).
 DIVIDE (default 1) is one constant for the whole study, needed only if a length is so large that exp(-length) is 0.
 
-The input needs the columns window, node_i, node_j and the value column (.parquet, .csv or .tsv). The output has
+The input needs the columns window, node_i, node_j and the value column (.parquet, .csv or .tsv). Other names are
+given with --window-column, --i-column and --j-column. A table that holds several runs is read one run at a time:
+--run-column names the column with the run, --run the run to take; call the script once per run. The output has
   window, node_i, node_j   whole numbers, node_i < node_j, sorted
   gc                       what the package reads
   edge_length              the length the package gets, -ln(gc) (not for correlations; --length-name renames it).
                            Name this column under "length": {"column": ...} in study.json.
   the value column         unchanged
 Checks: whole numbers in window, node_i, node_j; windows numbered 0 to K-1 (--renumber-windows maps other numbers to
-them in rising order); no self-loop; no pair twice in a window; every value finite and positive; 0 < gc < 1; and
--ln(gc) returns the length to a relative 1e-12. The script stops at the first failure and writes nothing.
+them in rising order, prints the mapping, and says so when a number is missing in between: look at that before
+you go on, because a missing window is then closed up without a trace in the output); no self-loop; no pair twice
+in a window; every value finite and positive; 0 < gc < 1; and -ln(gc) returns the length to a relative 1e-12. The
+two residues of a pair may come in either order. The script stops at the first failure and writes nothing.
 
 --manifest FILE adds a record of the conversion (files with SHA-256, settings, ranges) to a JSON file, for example
 <inputs>/manifest.json. The node table has to list every residue, also those without any edge: this script cannot
@@ -70,6 +76,26 @@ def sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+def select(edges, run_column=None, run=None, window="window", i="node_i", j="node_j"):
+    """The rows of one run of a table that holds several, with the three key columns under their standard names."""
+    if (run_column is None) != (run is None):
+        raise ValueError("give --run-column and --run together")
+    if run_column is not None:
+        if run_column not in edges.columns:
+            raise ValueError(f"column {run_column!r} is missing; found {list(edges.columns)}")
+        names = edges[run_column].astype(str)
+        if not (names == str(run)).any():
+            raise ValueError(f"no row with {run_column} = {run!r}; the runs are {sorted(set(names))[:20]}")
+        edges = edges[names == str(run)].drop(columns=run_column)
+    renamed = {old: new for old, new in ((window, "window"), (i, "node_i"), (j, "node_j")) if old != new}
+    for old, new in renamed.items():
+        if old not in edges.columns:
+            raise ValueError(f"column {old!r} is missing; found {list(edges.columns)}")
+        if new in edges.columns:
+            raise ValueError(f"the table has a column {new!r} besides {old!r}")
+    return edges.rename(columns=renamed).reset_index(drop=True)
+
+
 def convert(edges, kind, column, kbt=414.1947, divide=1.0, length_name="edge_length", renumber=False):
     """The output table; raises ValueError with the reason if a check fails."""
     for col in ("window", "node_i", "node_j", column):
@@ -89,6 +115,7 @@ def convert(edges, kind, column, kbt=414.1947, divide=1.0, length_name="edge_len
             raise ValueError(f"the windows are numbered {found[:6]}{'...' if len(found) > 6 else ''}, not 0 to "
                              f"{len(found) - 1}; give --renumber-windows to number them in rising order")
         t["window"] = t.window.map({w: k for k, w in enumerate(found)}).astype(np.int64)
+        t.attrs["windows"] = found                              # the numbers of the input, in the order 0 to K-1
     lo, hi = np.minimum(t.node_i, t.node_j), np.maximum(t.node_i, t.node_j)
     t["node_i"], t["node_j"] = lo, hi
     if (t.node_i == t.node_j).any():
@@ -113,7 +140,9 @@ def convert(edges, kind, column, kbt=414.1947, divide=1.0, length_name="edge_len
                          + ("" if kind == "correlation" else " (use --divide for lengths above about 700)"))
     t["gc"] = gc
     cols = ["window", "node_i", "node_j", "gc"] + ([length_name] if length_name in t else []) + [column]
-    return t[list(dict.fromkeys(cols))].sort_values(["window", "node_i", "node_j"]).reset_index(drop=True)
+    out = t[list(dict.fromkeys(cols))].sort_values(["window", "node_i", "node_j"]).reset_index(drop=True)
+    out.attrs["windows"] = t.attrs.get("windows")
+    return out
 
 
 def verify(made, again, length_name, column):
@@ -151,6 +180,11 @@ def main():
     ap.add_argument("--divide", type=float, default=1.0, help="common divisor of all lengths (default 1)")
     ap.add_argument("--length-name", default="edge_length", help="name of the length column (default edge_length)")
     ap.add_argument("--renumber-windows", action="store_true", help="number the windows 0 to K-1 in rising order")
+    ap.add_argument("--run-column", help="column that names the run, in a table that holds several runs")
+    ap.add_argument("--run", help="the run to take from such a table")
+    ap.add_argument("--window-column", default="window", help="name of the window column (default window)")
+    ap.add_argument("--i-column", default="node_i", help="name of the column of the first residue (default node_i)")
+    ap.add_argument("--j-column", default="node_j", help="name of the column of the second residue (default node_j)")
     ap.add_argument("--manifest", help="JSON file to which a record of this conversion is added")
     ap.add_argument("--overwrite", action="store_true")
     ap.add_argument("--verify", action="store_true", help="write nothing: compare the table at --out with this conversion")
@@ -161,9 +195,15 @@ def main():
     if Path(a.out).exists() and not (a.overwrite or a.verify):
         sys.exit(f"{a.out} exists; give --overwrite to replace it, or --verify to compare it with the raw table")
     try:
-        t = convert(read(a.edges), a.kind, a.column, kbt, a.divide, a.length_name, a.renumber_windows)
+        raw = select(read(a.edges), a.run_column, a.run, a.window_column, a.i_column, a.j_column)
+        t = convert(raw, a.kind, a.column, kbt, a.divide, a.length_name, a.renumber_windows)
     except ValueError as err:
         sys.exit(f"not written: {err}")
+    numbers = t.attrs.get("windows")
+    if numbers:
+        gaps = sorted(set(range(numbers[0], numbers[-1] + 1)) - set(numbers))
+        print(f"windows {numbers[0]} to {numbers[-1]} of the input are numbered 0 to {len(numbers) - 1}"
+              + (f"; NOT IN THE INPUT: {gaps} (the windows after a gap move up)" if gaps else ""))
     if a.verify:
         if not Path(a.out).is_file():
             sys.exit(f"--verify: no table {a.out}")
@@ -181,6 +221,8 @@ def main():
     record = {"created": datetime.datetime.now().isoformat(timespec="seconds"), "script": Path(__file__).name,
               "read": {"path": str(a.edges), "sha256": sha256(a.edges)}, "written": {"path": str(a.out), "sha256": sha256(a.out)},
               "kind": a.kind, "column": a.column, "rows": len(t), "edges_per_window": per_window.tolist(),
+              **({"run": a.run, "run_column": a.run_column} if a.run_column else {}),
+              **({"windows_of_the_input": numbers} if numbers else {}),
               "gc_min": float(t.gc.min()), "gc_max": float(t.gc.max())}
     if a.length_name in t:
         x = t[a.length_name]

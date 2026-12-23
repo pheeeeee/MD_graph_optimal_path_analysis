@@ -79,8 +79,9 @@ scripts expect the ten folder names of the table.
 
 1. Package tests.
 2. Input tables and their checks (`inputs.md`): `python scripts/check_outputs.py --inputs-only`.
-3. **One run, locally, every command.** Note the time of each command and the largest memory. Run the output
-   checks on it. Only then launch the rest; a mistake in the inputs costs one run instead of all.
+3. **One run, locally, every command.** Note the time of each command and the largest memory (`study.sh run`
+   writes both into the log of the run, when GNU `time` is installed). Run the output checks on it. Only then
+   launch the rest; a mistake in the inputs costs one run instead of all.
 4. All runs. They are independent, one core each.
 5. Output checks on all runs.
 
@@ -93,6 +94,15 @@ has them. An array job with one task per run is the natural shape (`templates/jo
 example with the site-specific lines left open); give it the measured time with a margin, and never choose a paid
 queue without asking. Without a scheduler, a loop over the runs on one core each does the same. Before a job that
 writes many files, check the file-count quota of the file system, not only its size.
+
+**After an interruption** (a session that ended, a job that was killed) nothing has to be guessed:
+
+1. Check the clone: the commit recorded in the plan, and `git status --porcelain` empty. `templates/env.sh` holds
+   the commit as a fixed value for this reason.
+2. Run the same stage again. A folder of a run that holds a `manifest.json` is complete and is skipped; a folder
+   without one is the rest of an interrupted command and is written again.
+3. Run the output checks. They compare every output file with the hash in its manifest.
+4. Summary tables, report tables, figures and checks are made from the outputs and can simply be made again.
 
 ## 4. What a run leaves behind
 

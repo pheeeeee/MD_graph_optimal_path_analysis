@@ -31,7 +31,8 @@ store that is not a plain edge table, and a table, figure or number that the scr
 │   └── positions.csv         optional: node, x, y, z (for the maps)
 ├── results/
 │   ├── gcpaths/<run>/        the ten output folders of the package
-│   ├── gcpaths_check/        checks.csv, notes.csv, graph_*.csv, reachability.csv, test_of_the_check.csv
+│   ├── gcpaths_check/        checks_inputs.csv, checks.csv, notes.csv, graph_*.csv, reachability.csv,
+│   │                         test_of_the_check.csv
 │   ├── gcpaths_summary/      the summary tables, checks.csv, check_summary.csv, manifest.json
 │   └── report/               every report table as shown, the numbers files, check_report.csv
 ├── report/
@@ -55,9 +56,10 @@ the right column gives its stage.
 | Stage | Command | Writes | `study.sh` |
 |---|---|---|---|
 | 3 Inputs | `python $S/make_node_tables.py --residues ... --sources ... --targets ...` | `data/gcpaths_inputs/nodes.csv`, `endpoints.csv` | yours |
-| 3 Inputs | `python $S/make_gc_edges.py ...` per run (then once more with `--verify`), or your reader | `data/gcpaths_inputs/<run>/edges.parquet` | yours |
-| 3 Inputs | `python $S/check_outputs.py --inputs-only` | `results/gcpaths_check/checks.csv` | `inputs` |
+| 3 Inputs | `python $S/make_gc_edges.py ...` per run (then once more with `--verify`), or your reader. One table for all runs: `--run-column`, `--run` and the column names | `data/gcpaths_inputs/<run>/edges.parquet` | yours |
+| 3 Inputs | `python $S/check_outputs.py --inputs-only` | `results/gcpaths_check/checks_inputs.csv` | `inputs` |
 | 3 Inputs | `python $S/describe_graphs.py` | `results/gcpaths_check/graph_*.csv`: the graphs in numbers, the notes | `inputs` |
+| 3 Inputs | `python $S/second_classes.py --part <column>`, when the classes of the stratified shuffle are a choice | `data/gcpaths_inputs_b/`, `study_b.json`: a second set, run with `CONFIG=study_b.json` | yours |
 | 4 Run | `bash $S/run_all.sh <run> data/gcpaths_inputs results/gcpaths`, one run first, then all | `results/gcpaths/<run>/` | `run <run>`, `run all` |
 | 5 Check | `python $S/check_outputs.py` (`--runs <run>` after the first run) | `results/gcpaths_check/checks.csv`, `notes.csv` | `check` |
 | 5 Check | `python $S/reachability.py --results results/gcpaths --nodes ... --endpoints ... --out results/gcpaths_check/reachability.csv` | pairs with a path per window | `check` |
@@ -71,8 +73,13 @@ the right column gives its stage.
 | 9 Verify | compile again | the report with the counts of the check | `verify` |
 
 The numbers of the skeleton that are settings and not results, for `--allow` (`ALLOW="..."` with `study.sh`):
-414.1947 (k_B T at 300 K), 1,000 and 1,001 (shuffles), 0.001 (the smallest p), 0.05 (the level), 5 and 95 (the
-quantiles), 10 (percentage points of a change), 20 (the size of a router set), 100.
+1,000 and 1,001 (shuffles), 0.001 (the smallest p), 0.05 (the level), 5 and 95 (the quantiles), 10 (percentage
+points of a change), 20 (the size of a router set), 100, and with a stiffness 414.1947 (k_B T at 300 K). Every
+allowed number is allowed everywhere in the text, so add as few as you can.
+
+`study.sh` takes its settings as environment variables; its header lists them (`CONFIG`, `TEXT_CHECKS`,
+`NO_FIGURES`, `ALLOW`, `CHECKED_EXTRA`, `VALUES_EXTRA`, `OWN_TABLES`). `env.sh` has five values to set, among them
+the commit and the version of the package that the plan records.
 
 ## study.json
 
@@ -100,7 +107,9 @@ In the block `report`: `tables`, `figures`, `numbers` (folders); `positions`; `v
 [chains]}`); `map_right`, `map_color_column` (for the maps of each run); `map_traces` (`true` or `false`; default:
 decided from the positions); `names` (`sources`, `targets`, `inside`, `outside`, `weight`, `weakest`, and
 `inside_residue`, `outside_residue` for the heads of the two residue columns of the first crossings);
-`length_decimals`; `tex` (`{text: LaTeX}`); `chain_colors`; `chain_order`, `domain_order`.
+`length_decimals` (decimals of a path length in the tables: 3 by default, which suits variances; 2 reads better for
+sums of −ln r); `positions_unit`, `map_scale_bar`; `tex` (`{text: LaTeX}`); `chain_colors`; `chain_order`,
+`domain_order`.
 
 `names.inside` and `names.outside` are used inside sentences and table heads ("Entry into `<inside>` through"):
 give them as noun phrases that read well there ("the small subunits", not "S/T/U/V").
@@ -114,12 +123,15 @@ runs, a stiffness weight, a label table and positions.
 equations and the captions written out. Every place to fill in is printed in red, `\tofill{...}`, with a note on
 what belongs there. The skeleton compiles before any table exists: a missing table or figure is a red note.
 
-- The definitions are written for an edge length that is a variance (a stiffness weight). For a correlation the
-  length is −ln r, there is no path stiffness K, and "softest" reads "weakest".
+- The kind of weight is one switch in `report/report.tex`: `\stiffnesstrue` for an edge length that is a variance
+  (a stiffness weight, with a path stiffness K), `\stiffnessfalse` for −ln of a correlation (no K, no unit,
+  "weakest" for "softest"). Definitions, captions and limits follow it. For another kind of length, start from
+  the correlation branch and rewrite the definition.
 - A table that the study has nothing for is not written by `report.py`. Delete its block from the skeleton.
 - The counts of the check of the report are printed from `tables/check_counts.tex`, which `check_report.py` writes.
   Until it has run, the skeleton prints a red note in their place.
-- The rank tables of the appendix are one per condition: copy the block and put in the file names.
+- The rank tables of the appendix are one per condition: copy the block, put in the file names, and separate the
+  tables with `\clearpage`.
 - If the project has its own report template, keep that template and copy the session files, and into its preamble
   the helper macros of `report/report.tex` (`\tofill`, `\tablefile`, `\figurefile`, and the lines that read
   `tables/check_counts.tex`).

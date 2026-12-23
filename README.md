@@ -145,6 +145,7 @@ S=.claude/skills/gcpaths-report/scripts
 python $S/make_node_tables.py --residues residues.csv --sources "A:1-3" --targets "S:7-8" --out data/gcpaths_inputs
 python $S/make_gc_edges.py --edges raw.csv --kind stiffness --column k_pN_nm --out data/gcpaths_inputs/run1/edges.parquet
 python $S/describe_graphs.py                                       # the graphs in numbers, before any run
+python $S/second_classes.py --part chain                           # a second set of classes for the stratified shuffle
 bash   $S/run_all.sh run1 data/gcpaths_inputs results/gcpaths      # the ten commands of one run
 python $S/check_outputs.py                                         # input tables, manifests, consistency
 python $S/summarize.py && python $S/check_summary.py               # summary tables, and the paths again with NetworkX

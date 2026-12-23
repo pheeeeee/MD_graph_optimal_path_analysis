@@ -3,8 +3,10 @@
 % figures paths_routers and paths_maps, numbers paths_numbers.csv). A table that the study has nothing for is not
 % written: delete its block (no target groups: paths_groups, paths_entry_own; no target region: the subsection on
 % entry and exit; no reference condition: the subsection on changes).
-% Skeleton: the definitions are written out for an edge length that is a variance (stiffness weights). Where the
-% weight is a correlation r, the length of an edge is -ln r, there is no stiffness K, and "softest" reads "weakest".
+% Skeleton: \ifstiffness (set in report.tex) switches between an edge length that is a variance (stiffness weights)
+% and an edge length -ln r of a correlation r. Text that holds for one of the two only stands inside
+% \ifstiffness ... \else ... \fi; \weakest prints "softest" or "weakest". For another kind of length, start from
+% the correlation branch and rewrite the definition of the length.
 \section{Optimal paths from \tofill{the sources} to \tofill{the targets}}
 \label{sec:paths}
 
@@ -30,8 +32,10 @@ Section~\ref{sec:paths_limits} lists what limits the reading.
 
 \paragraph{Runs and conditions.} The section uses \tofill{n} of the \tofill{N} runs: \tofill{which runs}. They form
 \tofill{number} conditions: \tofill{each condition with its number of runs}. Every run has \tofill{K} windows, which
-gives \tofill{number} window graphs. $w$ denotes one window of one run, $E_w$ its edge set and $s^2_{ij}(w)$ the
-variance of \tofill{the distance that was measured} of its edge $\{i, j\}$. \tofill{The graphs in numbers, from
+gives \tofill{number} window graphs. $w$ denotes one window of one run, $E_w$ its edge set and
+\ifstiffness $s^2_{ij}(w)$ the variance of \tofill{the distance that was measured} of its edge $\{i, j\}$%
+\else $r_{ij}(w)$ the correlation of its edge $\{i, j\}$, \tofill{which correlation, of which motion}\fi.
+\tofill{The graphs in numbers, from
 graph\_runs.csv of describe\_graphs.py: edges per window, distinct contacts, range of the weights. And what that
 script noted about the graph set: runs that share weights, one list of contacts for all runs, a value that repeats.}
 
@@ -39,6 +43,7 @@ script noted about the graph set: runs that share weights, one list of contacts 
 \tofill{The runs that are not analysed, and why: which contacts are lost in them, with the counts per window, against
 the counts in the windows that are used; in which window no source has a path to a target.}
 
+\ifstiffness
 \paragraph{Length of an edge and of a path.} The length of an edge is its variance,
 \begin{equation}
   \ell_{ij}(w) = s^2_{ij}(w) = \frac{k_B T}{k_{ij}(w)} ,
@@ -64,6 +69,28 @@ The \emph{optimal path} $p_w(s, t)$ is the path of length $d_w(s, t)$.
   \item \tofill{Whether every pair with a path has exactly one optimal path, in all windows (count it; the
     definitions below are simple counts only if it has).}
 \end{itemize}
+\else
+\paragraph{Length of an edge and of a path.} The length of an edge is the negative logarithm of its correlation,
+\begin{equation}
+  \ell_{ij}(w) = -\ln r_{ij}(w), \qquad 0 < r_{ij}(w) < 1 ,
+\end{equation}
+so that a strongly correlated contact is short. A length has no unit. A path $p = (v_0, v_1, \dots, v_n)$ is a
+sequence of distinct nodes with $\{v_{i-1}, v_i\} \in E_w$ for every $i$, and $n$ is its number of steps. The
+length of a path is the sum of the lengths of its edges, and the distance of two nodes is the length of the
+shortest path between them:
+\begin{equation}
+  d(p) = \sum_{i=1}^{n} \ell_{v_{i-1} v_i}(w), \qquad d_w(s, t) = \min_{p \,:\, s \to t} d(p) .
+  \label{eq:paths_length}
+\end{equation}
+The \emph{optimal path} $p_w(s, t)$ is the path of length $d_w(s, t)$.
+\begin{itemize}
+  \item $\exp(-d(p))$ is the product of the correlations along the path, so the optimal path is the chain of
+    contacts between $s$ and $t$ with the largest product.
+  \item The product serves to compare chains of contacts. It is not the correlation of the two end residues.
+  \item \tofill{Whether every pair with a path has exactly one optimal path, in all windows (count it; the
+    definitions below are simple counts only if it has).}
+\end{itemize}
+\fi
 
 \paragraph{Sources, targets and pairs.}
 \begin{itemize}
@@ -79,6 +106,7 @@ The \emph{optimal path} $p_w(s, t)$ is the path of length $d_w(s, t)$.
 
 \paragraph{Quantities of a pair.} For a pair $(s, t) \in P_w$ whose optimal path $p$ has $n$ steps and the edges
 $E(p)$:
+\ifstiffness
 \begin{align}
   d &= d_w(s, t) && \text{length of the path,} \\
   K &= k_B T / d && \text{stiffness of the path,} \\
@@ -87,6 +115,16 @@ $E(p)$:
   m &= \max_{e \in E(p)} s^2_e(w) && \text{variance of the softest step,} \\
   c &= m / d, \quad 1/n \le c \le 1 && \text{part of $d$ that the softest step carries.}
 \end{align}
+\else
+\begin{align}
+  d &= d_w(s, t) && \text{length of the path,} \\
+  n_{\min} &= \text{fewest steps of any path from $s$ to $t$} && \text{hop distance of the pair,} \\
+  h &= n - n_{\min} \ge 0 && \text{extra steps,} \\
+  m &= \max_{e \in E(p)} \ell_e(w) && \text{length of the weakest step,} \\
+  c &= m / d, \quad 1/n \le c \le 1 && \text{part of $d$ that the weakest step carries.}
+\end{align}
+The weakest step of a path is its step with the smallest correlation.
+\fi
 
 \paragraph{Classes of edges.} \tofill{The domains, with their residue ranges, and how many there are.} An edge
 belongs to one of \tofill{number} classes, by the domains of its two residues:
@@ -121,14 +159,14 @@ named regions of Appendix~\ref{sec:app_regions}. For a region $R$ and an edge $e
   g_w(R) &= \frac{\bigl\lvert \{\, (s, t) \in P_w : \operatorname{int}(p_w(s, t)) \cap R \ne \emptyset \,\}
             \bigr\rvert}{\lvert P_w \rvert} , \\
   f_w(e) &= \frac{\bigl\lvert \{\, (s, t) \in P_w : e \in E(p_w(s, t)) \,\} \bigr\rvert}{\lvert P_w \rvert} , \\
-  q_w(e) &= \frac{\bigl\lvert \{\, (s, t) \in P_w : e \text{ is the softest step of } p_w(s, t) \,\}
+  q_w(e) &= \frac{\bigl\lvert \{\, (s, t) \in P_w : e \text{ is the \weakest{} step of } p_w(s, t) \,\}
             \bigr\rvert}{\lvert P_w \rvert} .
 \end{align}
 \begin{itemize}
   \item $g_w(R)$ is the share of the paths that pass through at least one residue of $R$. The two ends of a path
     are not counted, and a path through several residues of $R$ counts once.
   \item $f_w(e)$ is the share of the paths that use the edge $e$, and $q_w(e)$ the share of the paths that have
-    $e$ as their softest step. Both are 0 if $e \notin E_w$.
+    $e$ as their \weakest{} step. Both are 0 if $e \notin E_w$.
   \item The sum of $f_w(e)$ over the edges of a class is the mean number of steps of that class on a path.
 \end{itemize}
 
@@ -166,25 +204,29 @@ Appendix~\ref{sec:app_windows} gives the number for every window.
 \subsection{Path length}
 \label{sec:paths_length}
 
-Table~\ref{tab:paths_length} gives the length $d$ of the optimal paths and their stiffness $K$ per condition, and
-Table~\ref{tab:paths_groups} the median length per target group. Tables~\ref{tab:paths_steps}
-and~\ref{tab:paths_weakest} give the steps of the paths and their softest step.
+Table~\ref{tab:paths_length} gives the length $d$ of the optimal paths\ifstiffness\ and their stiffness $K$\fi{}
+per condition, and Table~\ref{tab:paths_groups} the median length per target group. Tables~\ref{tab:paths_steps}
+and~\ref{tab:paths_weakest} give the steps of the paths and their \weakest{} step.
 
-\paragraph{Length and stiffness.}
+\paragraph{Length\ifstiffness\ and stiffness\fi.}
 \begin{itemize}
-  \item \tofill{Reference condition: median $d$ and $K$; the range of the window medians; the 5--95\,\% range.}
+  \item \tofill{Reference condition: median $d$\ifstiffness\ and $K$\fi; the range of the window medians; the
+    5--95\,\% range; the medians of its runs.}
   \item \tofill{For scale: the median edge of the same windows against the median path.}
   \item \tofill{Each other condition against the reference: median, window medians, the long end of the
-    distribution. Say ``the run at \dots'', not ``under \dots''.}
+    distribution. A difference in length is stated through the run medians: whether those of the condition lie
+    beyond those of every reference run. Say ``the run at \dots'', not ``under \dots''.}
 \end{itemize}
 
 \begin{table}[htbp]
   \centering
   \caption{Length of the optimal paths per condition. Pairs with a path: share of the pairs of a window, averaged
-    over the windows. $d$: summed variance of the optimal path (Eq.~\ref{eq:paths_length}); median and 5\,\% and
-    95\,\% quantiles over the pairs of all windows of the condition. Window medians: smallest and largest median
-    of a single window. $K$: path stiffness (Eq.~\ref{eq:K}) at the median $d$ and at the window medians.
-    \tofill{Row under the reference condition: smallest and largest value of its runs.}}
+    over the windows. $d$: \ifstiffness summed variance\else length\fi{} of the optimal path
+    (Eq.~\ref{eq:paths_length}); median and 5\,\% and 95\,\% quantiles over the pairs of all windows of the
+    condition. Window medians: smallest and largest median of a single window.
+    \ifstiffness $K$: path stiffness (Eq.~\ref{eq:K}) at the median $d$ and at the window medians.\fi{}
+    \tofill{Row under a condition with several runs: smallest and largest value of its runs; under the median,
+    the smallest and largest run median.}}
   \label{tab:paths_length}
   \resizebox{\linewidth}{!}{\tablefile{paths_length}}
 \end{table}
@@ -199,7 +241,7 @@ and~\ref{tab:paths_weakest} give the steps of the paths and their softest step.
 
 \begin{table}[htbp]
   \centering
-  \caption{Median length $d$ (\AA$^2$) of the optimal paths that end in each target group, per condition. Window
+  \caption{Median length $d$\lengthunit{} of the optimal paths that end in each target group, per condition. Window
     medians: smallest and largest median of a single window of the condition.}
   \label{tab:paths_groups}
   \tablefile{paths_groups}
@@ -215,26 +257,26 @@ and~\ref{tab:paths_weakest} give the steps of the paths and their softest step.
 
 \begin{table}[htbp]
   \centering
-  \caption{Steps of the optimal paths and their softest step. Steps: number of edges of a path, median and
+  \caption{Steps of the optimal paths and their \weakest{} step. Steps: number of edges of a path, median and
     largest over the pairs. Fewest steps: median of the hop distance $n_{\min}$. Extra steps: mean of
     $h = n - n_{\min}$. Paths with the fewest steps: share of the paths with $h = 0$. $c$: part of the path length
-    that the softest step carries; its median, and the share of the paths with $c \ge 0.5$. \tofill{Row under the
+    that the \weakest{} step carries; its median, and the share of the paths with $c \ge 0.5$. \tofill{Row under the
     reference condition: smallest and largest value of its runs.}}
   \label{tab:paths_steps}
   \resizebox{\linewidth}{!}{\tablefile{paths_steps}}
 \end{table}
 
-\paragraph{The softest step.}
+\paragraph{The \weakest{} step.}
 \begin{itemize}
   \item \tofill{Median $c$ per condition, against $1/n$ for a path of equal steps.}
   \item \tofill{Share of the paths with $c \ge 0.5$ per condition, with the range of the reference runs.}
-  \item \tofill{The class of the softest step per condition (Table~\ref{tab:paths_weakest}); classes that never
+  \item \tofill{The class of the \weakest{} step per condition (Table~\ref{tab:paths_weakest}); classes that never
     occur. A claim with ``no'' or ``none'' is checked in every window.}
 \end{itemize}
 
 \begin{table}[htbp]
   \centering
-  \caption{Class of the softest step: share of the optimal paths (\%) whose softest step is an edge of each
+  \caption{Class of the \weakest{} step: share of the optimal paths (\%) whose \weakest{} step is an edge of each
     class (classes in Section~\ref{sec:paths_definitions}). \tofill{Row under the reference condition: smallest and
     largest value of its runs.}}
   \label{tab:paths_weakest}
@@ -349,7 +391,7 @@ the busiest first crossings.
   \caption{The three busiest first crossings of each condition. Paths: share of the optimal paths that have this
     first crossing; \tofill{for the reference condition with the smallest and the largest value of its runs}. Edge
     in windows: number of windows of the condition in which the contact is an edge. Median length: median of its
-    length over these windows; \tofill{Stiffness: the stiffness of the contact at this length}.}
+    length over these windows\ifstiffness; Stiffness: the stiffness of the contact at this length\fi.}
   \label{tab:paths_crossings}
   \resizebox{\linewidth}{!}{\tablefile{paths_crossings}}
 \end{table}
@@ -387,7 +429,7 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
     applied to the hop graph. Within each group the residues are in the order of their largest
     $\lvert \Delta_c \rvert$.}
   \label{tab:paths_changes}
-  \resizebox{\linewidth}{!}{\tablefile{paths_changes}}
+  \fittable{paths_changes}
 \end{table}
 
 \subsection{Limits}
@@ -403,10 +445,13 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
     Two runs that share most of their weights are not two simulations, and their agreement confirms nothing. With
     one list of contacts for all runs, nothing here can show contacts that change. A weight that repeats at an end
     of its range is a limit of the construction, and the true values lie beyond it.}
-  \item \textbf{Window duration.} \tofill{The durations of the windows in each kind of run.} A variance taken over
+  \item \textbf{Window duration.} \tofill{The durations of the windows in each kind of run, and their numbers of
+    frames.} \ifstiffness A variance taken over
     a longer window contains slower changes of the distance, so the path lengths of different runs are not on one
     scale. A share of paths does not change when all variances of a window are multiplied by one factor, but it
     can change when the variances of different contacts grow at different rates.
+    \else The estimate of a correlation depends on the duration of the window and on its number of frames, so the
+    lengths of windows that differ in them are not on one scale. \tofill{If all windows are alike, say so.}\fi
   \item \textbf{Runs with other settings.} \tofill{Any run that was simulated differently, and that it stays in its
     condition.}
   \item \textbf{The edge rule.} \tofill{What the graphs count as an edge, and what follows: for example no edge
@@ -414,8 +459,14 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
     at least two apart.} Path lengths, routers and the pairs without a path depend on this choice.
   \item \textbf{The edges differ between windows.} Each window has its own edge set. A path can change because a
     contact changes its weight, or because a contact enters or leaves the edge set.
+  \ifstiffness
   \item \textbf{Nominal stiffness.} $K$ treats the contacts of a path as independent springs in a row
     (Section~\ref{sec:paths_definitions}). It serves to compare paths, not as a stiffness of the molecule.
+  \else
+  \item \textbf{A product of correlations.} $\exp(-d)$ multiplies the correlations along a path as if the contacts
+    were independent (Section~\ref{sec:paths_definitions}). It serves to compare paths, not as the correlation of
+    the two end residues.
+  \fi
   \item \textbf{Paths in a network of contacts.} \tofill{What the simulations do not contain or do differently from
     the situation of interest.} The optimal paths are paths in the network of contacts. They are not the line
     along which a force is carried.
@@ -433,7 +484,8 @@ Table~\ref{tab:paths_changes} lists the residues, other than end residues, with 
   \item Graphs: \tofill{the graph set and its identifier}.
   \item Paths: the package \texttt{gcpaths}, version \tofill{version} (\tofill{where the clone is}, commit
     \texttt{\tofill{hash}}). The package takes a weight $0 < r < 1$ for each edge and uses $-\ln r$ as its length.
-    It was given $r = \exp(-s^2 / \text{\AA}^2)$, so that the length of an edge is $s^2$ in \AA$^2$. Inputs:
+    \ifstiffness It was given $r = \exp(-s^2 / \text{\AA}^2)$, so that the length of an edge is $s^2$ in \AA$^2$.
+    \else It was given the correlation of every edge unchanged.\fi{} Inputs:
     \tofill{the script that wrote the input tables}. Runs: \nolinkurl{run_all.sh}, the ten commands of every run.
     Results: \nolinkurl{results/gcpaths/}, one folder per run. Inputs and outputs were checked with
     \nolinkurl{check_outputs.py}: \tofill{number of checks, outcome}.

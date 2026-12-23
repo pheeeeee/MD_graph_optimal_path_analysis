@@ -22,7 +22,10 @@ graphs, say so and ask which graph construction to use; do not invent one.
 
 What the graphs must provide: the same residues in every run of a study (one node table), windows numbered 0 to
 K−1 in every run, and a positive weight on every edge. Write into the report how the graphs were built, in the
-words of whoever built them: the edge rule decides which paths exist at all.
+words of whoever built them: the edge rule decides which paths exist at all. If nobody says how they were built,
+write that the construction is not documented, name what a reader would need (what counts as a contact, how the
+weight is estimated, how many frames a window has), and ask for it in the final message. Do not guess it from
+the numbers.
 
 ## 2. Runs and conditions
 
@@ -43,6 +46,9 @@ runs to conditions; the tables follow.
   exception: they are taken over the pairs of all windows of the condition together.
 - The rule for a change (`summary-tables.md`, section 4) needs a reference with two or more runs. With replicas in
   the other condition as well, every one of its runs has to lie beyond every reference run.
+- That rule is defined for shares. A difference in path length is stated through the run medians, which the table
+  of path lengths gives as a range under each condition with several runs: say whether the run medians of a
+  condition lie beyond those of every reference run, and by how much.
 - In the table of changes a residue is listed when its share changes in two or more conditions. With a single other
   condition it is listed when it changes there.
 - Runs that had to be left out (a window without any path) stay out of `study.json`. Their files are kept.
@@ -70,6 +76,9 @@ runs to conditions; the tables follow.
 - With a target region, every source must lie outside it and every target inside it; the package requires this.
   `module_groups` in `study.json` adds entry shares for several modules together (for example the two chains of a
   dimer).
+- When the targets lie in some chains of a larger unit, the target region is the whole unit, with the chain as
+  module. A path that enters the unit through a chain without targets is then seen as such; with only the target
+  chains as region it would be counted as still outside. Say in the plan that this is your choice.
 - Without a target region, routes and region shares still describe where the paths run. Choose `domain` fine
   enough to say something: subdomains or secondary-structure elements, when the whole protein is one domain.
 - The classes of edges come from a class of every residue (column `class`, else `part`). Choose the classes so that
@@ -111,22 +120,25 @@ runs to conditions; the tables follow.
 - **A mutant against the wild type**, with the same residues but one changed: one study, two conditions; the residue
   keeps its node, and its name in the tables is that of the node table. Say in the report which residue differs.
 - **A second set of classes for the stratified shuffle.** `part` stands in `nodes.csv`, and every manifest records
-  the hash of that file, so a second choice is a second study file beside the first:
-  1. a second folder of input tables: a copy of the first, in which `nodes.csv` is written again with the other
-     `part` (`make_node_tables.py ... --part <column> --out data/gcpaths_inputs_b --overwrite`);
-  2. a second study file, `study_b.json`, with its own `inputs`, `results` and `summary`, and in the block `report`
-     its own `tables`, `figures` and `numbers`;
-  3. all ten commands again for every run (`CONFIG=study_b.json bash study.sh run all`): only the outputs of
-     `shuffle_stratified` differ, but every manifest has to belong to its own input tables;
-  4. the checks, the summary, `report.py --no-figures` and `check_report.py --text-checks
-     report/text_checks_b.py`, each with `--config study_b.json`. The check folder is named after the summary
-     folder, so the two sets do not overwrite each other;
-  5. in the report, the three shuffle tables of the second set beside those of the first
-     (`\input{tables_b/contacts_shuffle_pairs}`), and the audit with both result tables of the check
-     (`--checked results/report/check_report.csv results/report_b/check_report.csv`, and `--extra` with the
-     tables of the second set). The counts of the second check are in `tables_b/check_counts.tex` under the same
-     macro names: print them inside a group, `{\input{tables_b/check_counts.tex}\checksall}`.
-  Decide the classes at stage 3 and this is rarely needed (`inputs.md`, section 3).
+  the hash of that file, so a second choice is a second study file beside the first. Run it whenever
+  `describe_graphs.py` printed a note of the kind `classes`, and whenever `part` is a grouping of your own: you
+  cannot know whether a conclusion depends on the classes without the second result, and where it does, the report
+  shows both.
+  1. `python scripts/second_classes.py --part chain` (or another column of `nodes.csv` or of the label table)
+     writes `data/gcpaths_inputs_b/`, a copy of the input tables in which only `part` differs, and `study_b.json`
+     with folders of its own, and prints the commands that follow;
+  2. `CONFIG=study_b.json bash study.sh inputs`, `run all`, `check`, `summary`: all ten commands again for every
+     run. Only the outputs of `shuffle_stratified` differ, but every manifest has to belong to its own input
+     tables. The logs and the check folder carry the name of the second set and do not replace the first;
+  3. `CONFIG=study_b.json NO_FIGURES=1 bash study.sh report`, then the numbers of the second set that the text
+     quotes into `report/text_checks_b.py`, and `CONFIG=study_b.json TEXT_CHECKS=report/text_checks_b.py bash
+     study.sh verify`, which checks the tables of the second set;
+  4. in the report, the shuffle tables of the second set beside those of the first where they differ
+     (`\input{tables_b/contacts_shuffle_pairs}`), with one sentence on what the two classes are in each. The
+     counts of the second check are in `tables_b/check_counts.tex` under the same macro names: print them inside
+     a group, `{\input{tables_b/check_counts.tex}\checksall}`;
+  5. the audit of the whole report with both sets: `CHECKED_EXTRA=results/report_b/check_report.csv
+     VALUES_EXTRA=results/report_b bash study.sh verify`.
 
 ## 7. What the scripts leave out, and when
 

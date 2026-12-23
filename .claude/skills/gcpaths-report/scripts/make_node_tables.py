@@ -33,11 +33,15 @@ What is written (references/inputs.md, sections 1, 3 and 4):
 Checks before anything is written: the node numbers; no empty chain, resid, part or domain; no source that is also
 a target; with a target region every source outside it and every target inside. Existing tables are replaced only
 with --overwrite: the package records the hash of both tables in every manifest, so runs made with the old tables
-no longer belong to the new ones.
+no longer belong to the new ones. --manifest FILE adds a record (the arguments, and the SHA-256 of the residue table
+and of the two tables written) to a JSON file, for example <out>/manifest.json.
 """
 from __future__ import annotations
 
 import argparse
+import datetime
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -97,6 +101,7 @@ def main():
     ap.add_argument("--group", help="column with the group of a target (default: the chain); none for no groups")
     ap.add_argument("--out", default="data/gcpaths_inputs", help="folder for the two tables")
     ap.add_argument("--overwrite", action="store_true")
+    ap.add_argument("--manifest", help="JSON file to which a record of what was read and written is added")
     a = ap.parse_args()
 
     t = read(a.residues)
@@ -180,6 +185,19 @@ def main():
     print(f"{len(sources) * len(targets)} pairs per window" +
           ("" if a.group == "none" else " (" + ", ".join(f"{len(sources) * len(v)} to {g}" for g, v in by_group.items()) + ")"))
     print(f"written: {out / 'nodes.csv'}, {out / 'endpoints.csv'}")
+    if a.manifest:
+        digest = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest()                              # noqa: E731
+        record = {"created": datetime.datetime.now().isoformat(timespec="seconds"), "script": Path(__file__).name,
+                  "read": {"path": str(a.residues), "sha256": digest(a.residues)},
+                  "written": [{"path": str(out / name), "sha256": digest(out / name)} for name in ("nodes.csv", "endpoints.csv")],
+                  "arguments": {k: v for k, v in vars(a).items() if v not in (None, False) and k != "manifest"},
+                  "residues": n, "sources": len(sources), "targets": len(targets)}
+        m = Path(a.manifest)
+        old = json.loads(m.read_text()) if m.is_file() else {}
+        old.setdefault("node_tables", []).append(record)
+        m.parent.mkdir(parents=True, exist_ok=True)
+        m.write_text(json.dumps(old, indent=1, ensure_ascii=False) + "\n")
+        print(f"record added to {a.manifest}")
 
 
 if __name__ == "__main__":

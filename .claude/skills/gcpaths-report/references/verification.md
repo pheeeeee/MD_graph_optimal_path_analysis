@@ -26,7 +26,9 @@ python scripts/audit_numbers.py --tex report/sessions/*.tex --values results/rep
 ```
 
 It collects every number in the section files, outside the generated tables, and looks each one up in the generated
-CSV files. `--allow` takes numbers that are not results (counts fixed by the design, constants of equations).
+CSV files. `--allow` takes numbers that are not results (counts fixed by the design, constants of equations). Keep
+that list short: an allowed number is allowed everywhere, so `--allow 2 3 10` makes the audit blind to every
+result that is 2, 3 or 10. A date and a version number are skipped by the script and need no entry.
 
 It is a weak check: a wrong number passes if the same digits occur anywhere, and a number written as a word ("two
 thirds", "five of the six windows") is not seen. Its use is to catch a number that was typed and never produced. Do
@@ -73,9 +75,23 @@ Rules for this file:
 - **Type the expected values from the text**, never from a file. Typing them is the second transcription that
   catches a slip in the first. Write the line when you write the sentence.
 - **A value passes when it agrees to the last digit shown**: `"75.4"` allows 75.35 to 75.45. A range is two checks.
-- **Claims are checks too.** "Every path to group g passes through residue x in condition c" becomes one check per
-  window that the share is exactly 1; "no path ..." that a count is 0; "the first rank is shared by A, B and C" that
-  the set of first-ranked residues is exactly these three; "seven of the nine" that the count is 7.
+  A value that lies exactly on half of its last digit (6.25 shown with one decimal) passes as 6.2 and as 6.3;
+  Python prints 6.2 where a reader rounds to 6.3. Give such a value one more digit.
+- **Claims are checks too, and they need an exact form.** "Every path to group g passes through residue x in
+  condition c" becomes `claim(label, (share == 1.0).all())`, once per window it speaks of; "no path ..." that a
+  count is 0; "the first rank is shared by A, B and C" that the set of first-ranked residues is exactly these
+  three; "seven of the nine" that the count is 7. Do not write `chk(label, share, "100")` for "every": an expected
+  value without decimals accepts everything from 99.5 to 100.5, and `"0"` everything below 0.5.
+- **What the script hands over.** `PAIRS` has the path of every pair, its entry module, exit domain and first
+  crossing; `uses_edge(a, b)` and `passes(nodes)` turn an edge or a set of residues into a column for
+  `share(...)`; `CHANGES` holds the rule of a change for every residue; `rank`, `spearman`, `correlation`,
+  `concentration` and `in_common` are the functions the tables use. Use them instead of rebuilding them: a third
+  of a long file of text checks is otherwise code that repeats the script, with its own slips.
+- **A table of your own** goes into the numbers folder as a CSV, and its cells are checked like typed numbers:
+  read the table from `NUMBERS` and give every check a label that starts with the name of the file and the row,
+  and names the column: `chk(f"extra_contacts: row {k}: {column}", value, cell)`, with `k` counted from 1.
+  `test_the_check.py --own-tables extra_contacts` then changes its cells as well. Write these checks so that a
+  wrong cell fails its check and does not stop the file (`NAME.get(name, -1)`, not `NAME[name]`).
 - **Numbers of a summary and of text supplied by the user** are checked here as well.
 - A number that the objects do not give (a quantity of your own) is computed in the file from `PAIRS` and the
   arrays, in a few lines. Do not read it from the summary tables: that would check a file against itself.
@@ -130,6 +146,9 @@ study is touched.
   `python scripts/check_report.py --numbers <copy of results/report> --text-checks <copy of text_checks.py>`.
 - Note in your record how many values were changed and how many were caught; the message to the user says it in
   one line.
+- With a second study file (`adapting.md`, section 6) run the test for each: `CONFIG=study_b.json bash study.sh
+  verify` checks and tests the tables of the second set, and the audit of the whole report then runs with the
+  first study file and both result tables.
 
 ## Step 8: compile and look
 

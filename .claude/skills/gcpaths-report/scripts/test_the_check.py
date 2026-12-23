@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """Test of the check of a report: change values on purpose and see whether check_report.py catches exactly those.
 
-    python test_the_check.py [--config study.json] [--text-checks FILE] [--per-table N] [--text N] [--keep]
+    python test_the_check.py [--config study.json] [--text-checks FILE] [--per-table N] [--text N]
+                             [--own-tables NAME ...] [--keep]
 
 A check that cannot fail has told you nothing (references/verification.md, step 7). This script works on a copy and
 changes nothing in the study:
@@ -17,6 +18,13 @@ changes nothing in the study:
 A change is caught when a check of that table and column (for a typed number: the check with that label) fails. The
 test passes when every change is caught and no other check fails. A change that is not caught names a cell or a
 number that the check does not really cover: find out why before you rely on the check.
+
+A table of your own (--own-tables NAME: the file <numbers>/NAME.csv) is tested the same way if the text checks
+cover its cells: they read the table from NUMBERS, and the label of every such check starts with "NAME: row K: "
+(K counted from 1) and names the column, for example chk(f"extra_contacts: row {k}: {column}", value, cell). A
+changed cell may make other checks of its row fail as well (a key that the row is looked up with); they count as
+caused by that change. Write these checks so that a wrong cell fails its check and does not stop the file: look a
+name up with NAME.get(name, -1), not NAME[name].
 
 Writes test_of_the_check.csv (kind, where, shown, changed_to, caught, failed_checks) into the check folder beside
 the summary folder (--out for another folder) and prints the counts. Exit status 1 if a change was not caught, if
@@ -120,6 +128,8 @@ def main():
                     "beside the study file, if there is one)")
     ap.add_argument("--per-table", type=int, default=1, help="cells to change in every table, one per round (default 1)")
     ap.add_argument("--text", type=int, default=12, help="typed numbers to change (default 12)")
+    ap.add_argument("--own-tables", nargs="+", default=[], help="tables of your own in the numbers folder whose "
+                    "cells the text checks cover")
     ap.add_argument("--out", type=Path, help="folder for test_of_the_check.csv (default: the check folder beside the "
                     "summary folder)")
     ap.add_argument("--keep", action="store_true", help="keep the work folder with the changed copies")
@@ -153,6 +163,12 @@ def main():
     if not base.passed.all():
         raise SystemExit(f"{int((~base.passed).sum())} checks fail on the unchanged tables: make the check pass first")
     tables = [n for n in dict.fromkeys(base.check.str.split(": ", n=1).str[0]) if (work / f"{n}.csv").is_file()]
+    for name in a.own_tables:
+        if not (work / f"{name}.csv").is_file():
+            raise SystemExit(f"--own-tables: no file {numbers / (name + '.csv')}")
+        if not base.check.str.startswith(f"text: {name}: ").any():
+            raise SystemExit(f"--own-tables: no text check has a label that starts with '{name}: '")
+        tables.append(name)
     rows, stray = [], set()
     for k in range(max(a.per_table, 1 if text else 0)):
         copy = fresh()
@@ -162,8 +178,9 @@ def main():
         failed = failed.check[~failed.passed].tolist()
         claimed = set()
         for name, row, column, shown, new in cells:
-            hits = [c for c in failed if c.startswith(f"{name}: ") and f": {column}" in c]
+            hits = [c for c in failed if c.startswith((f"{name}: ", f"text: {name}: ")) and f": {column}" in c]
             claimed.update(hits)
+            claimed.update(c for c in failed if c.startswith(f"text: {name}: row {row}: "))    # the rest of its row
             rows.append({"kind": "table cell", "where": f"{name}, row {row}, column {column}", "shown": shown,
                          "changed_to": new, "caught": bool(hits), "failed_checks": " | ".join(hits)})
         for label, shown, new in typed:
@@ -183,7 +200,8 @@ def main():
     for r in missed.itertuples():
         print(f"NOT CAUGHT {r.kind}: {r.where}: {r.shown!r} changed to {r.changed_to!r}")
     for c in sorted(stray):
-        print(f"FAILED WITHOUT A CHANGE: {c}")
+        print(f"FAILED WITHOUT A CHANGE: {c}" + (" (a changed value stopped the file of text checks: make its check "
+                                                 "fail instead)" if c.endswith("ran to its end") else ""))
     for kind, g in t.groupby("kind", sort=False):
         print(f"{len(g)} changes of kind '{kind}', {int(g.caught.sum())} caught")
     print(f"{len(base)} checks pass on the unchanged copy; {len(t)} values changed on purpose, {int(t.caught.sum())} "

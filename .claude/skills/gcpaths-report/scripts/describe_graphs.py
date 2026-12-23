@@ -1,7 +1,8 @@
 #!/usr/bin/env python
 """What the graphs of a study look like, before any path is computed.
 
-    python describe_graphs.py [--config study.json] [--runs RUN ...] [--columns COLUMN ...] [--out DIR]
+    python describe_graphs.py [--config study.json] [--runs RUN ...] [--columns COLUMN ...]
+                              [--contact-factor 1.5] [--out DIR]
 
 Run it at stage 3, when the input tables pass check_outputs.py --inputs-only and before the first run: the column
 `part` of nodes.csv decides the classes of the stratified shuffle and cannot change once runs exist. The script
@@ -27,17 +28,26 @@ Writes into <out> (default: the check folder beside the summary folder, as check
   graph_pairs.csv    one row per pair of runs: contact-windows of each, in common, whether the two runs have the
                      same contacts in every common window, and the common edges with the same weight to the last
                      digit
+  graph_contacts.csv with two or more conditions: the contacts whose length separates a condition from the reference
+                     condition (reference_condition of study.json, else the first condition). A contact is listed
+                     when its mean ln(length) in every run of the condition lies beyond that of every run of the
+                     reference by a factor of at least --contact-factor (default 1.5), among the contacts that are an
+                     edge in at least half of the windows of every run compared. These contacts are where the
+                     graphs themselves differ between the conditions, before any path is computed
   graph_notes.csv    what needs a sentence in the plan and in the report; also printed. A note is not a failed
                      check: it is a property of the graph set that changes what the report may say
                      (references/pitfalls.md says what to do with each kind)
 
 Kinds of notes: `same weights` (two runs share most weights: not independent simulations), `same contacts` (runs
-with one contact list: the contacts are not a result of the runs), `repeated length` (one value on many edges, for
+with one contact list: the contacts are not a result of the runs), `windows` (runs with different numbers of
+windows), `contacts` (contacts whose length separates a condition from the reference: the difference between the
+conditions is already in these edges), `repeated length` (one value on many edges, for
 example a limit set when the graphs were built), `few lengths` (so few distinct values that optimal paths will tie),
 `ends apart` (windows in which some source is not connected to some target: those pairs will have no path), `no
 path` (a window in which no source is connected to any target: the run cannot be summarized), `no edge` (an end
-residue without any edge in a window), `classes` (the two classes of `part` do not differ in length, or another
-grouping separates the lengths better).
+residue without any edge in a window), `classes` (the two classes of `part` do not differ in length, another
+grouping separates the lengths better, or a coarser grouping has few edges between its groups that are much longer
+than the edges between parts).
 """
 from __future__ import annotations
 
@@ -66,6 +76,9 @@ def groupings(inputs, labels, more):
         extra = pd.read_csv(labels, dtype=str, keep_default_na=False)
         if len(extra) != len(nodes) or "node" not in extra.columns or extra.node.tolist() != nodes.node.tolist():
             raise SystemExit(f"{labels}: need one row per residue in the order of nodes.csv, with the column node")
+        if set(extra.columns) & {"part", "domain", "module"}:
+            raise SystemExit(f"{labels}: a label table must not hold part, domain or module; the package reads them "
+                             "from nodes.csv. Name a grouping to try otherwise and give it with --columns")
         for c in extra.columns:
             if c != "node":
                 nodes[c] = extra[c].to_numpy()
@@ -187,9 +200,54 @@ def compare_runs(tables):
     return t
 
 
+def contact_rows(tables, cond_of, conds, reference, name, least):
+    """Rows of graph_contacts.csv, with a note per condition: the contacts whose length separates it from the
+    reference condition in every run."""
+    means = {}
+    for run, e in tables.items():
+        K = int(e.window.max()) + 1
+        g = pd.DataFrame({"node_i": e.node_i, "node_j": e.node_j, "ln": np.log(e.length)}).groupby(["node_i", "node_j"])
+        g = g.ln.agg(["mean", "size"])
+        means[run] = g["mean"][g["size"] >= 0.5 * K]            # an edge in at least half of the windows of the run
+    runs_of = {c: [r for r in tables if cond_of[r] == c] for c in conds}
+    ref = pd.concat([means[r] for r in runs_of[reference]], axis=1, join="inner")
+    rows = []
+    for c in conds:
+        if c == reference:
+            continue
+        x = pd.concat([means[r] for r in runs_of[c]], axis=1, join="inner")
+        both = ref.index.intersection(x.index)
+        r0, r1 = ref.loc[both], x.loc[both]
+        longer = (r1.min(axis=1) - r0.max(axis=1)).to_numpy()   # > 0: longer in every run of c than in every run of ref
+        shorter = (r0.min(axis=1) - r1.max(axis=1)).to_numpy()  # > 0: shorter
+        found = []
+        for k, (i, j) in enumerate(both):
+            gap = max(longer[k], shorter[k])
+            if gap >= math.log(least):
+                found.append({"node_i": int(i), "node_j": int(j), "residue_i": name(i), "residue_j": name(j),
+                              "condition": c, "reference": reference,
+                              "direction": "longer" if longer[k] > 0 else "shorter", "factor": math.exp(gap),
+                              "length_reference": math.exp(r0.iloc[k].mean()), "length_condition": math.exp(r1.iloc[k].mean()),
+                              "runs_reference": len(runs_of[reference]), "runs_condition": len(runs_of[c]),
+                              "contacts_compared": len(both)})
+        found.sort(key=lambda r: -r["factor"])
+        rows += found
+        if found:
+            n_long = sum(r["direction"] == "longer" for r in found)
+            first = ", ".join(f"{r['residue_i']} – {r['residue_j']} ({r['direction']}, {r['factor']:.1f}x)" for r in found[:5])
+            single = len(runs_of[reference]) == 1 and len(runs_of[c]) == 1
+            note("contacts", f"{c} against {reference}",
+                 f"{len(found)} of {len(both)} contacts are at least {least:g} times as short ({len(found) - n_long}) or "
+                 f"as long ({n_long}) in {'the run' if single else 'every run'} of `{c}` as in "
+                 f"{'the run' if single else 'every run'} of `{reference}`: {first}{', ...' if len(found) > 5 else ''}. "
+                 "The graphs differ in these edges before any path is computed"
+                 + ("; with one run on each side this is a difference between two runs" if single else ""))
+    return rows
+
+
 def class_notes(classes, same):
     """Notes on the classes of the stratified shuffle from the mean over the runs."""
-    mean = classes.groupby("grouping", sort=False)[["explained", "ratio_between_inside"]].mean()
+    mean = classes.groupby("grouping", sort=False)[["explained", "ratio_between_inside", "groups"]].mean()
     if "part" not in mean.index:                               # no column part, an empty value, or one class only
         note("classes", "all runs", "the column `part` of nodes.csv does not split the residues into two or more "
              "classes: the stratified shuffle then repeats the plain one")
@@ -199,12 +257,20 @@ def class_notes(classes, same):
     if not part >= 0.01:
         note("classes", "all runs", f"edges inside a part and between parts{twins} do not differ in length (explained "
              f"share {part:.3f}): with these classes the stratified shuffle repeats the plain one")
+    own = mean.ratio_between_inside["part"]
     for name, value in mean.explained.items():
-        if name != "part" and value >= max(2 * part, part + 0.05):
+        ratio = mean.ratio_between_inside[name]
+        if name == "part":
+            continue
+        if value >= max(2 * part, part + 0.05):
             note("classes", "all runs", f"the grouping `{name}` separates the edge lengths better than `part`{twins}: "
-                 f"explained share {value:.3f} against {part:.3f}, median length between/inside "
-                 f"{mean.ratio_between_inside[name]:.2f} against {mean.ratio_between_inside['part']:.2f}. Decide "
-                 "before the first run which of them is `part`")
+                 f"explained share {value:.3f} against {part:.3f}, median length between/inside {ratio:.2f} against "
+                 f"{own:.2f}. Decide before the first run which of them is `part`")
+        elif mean.groups[name] < mean.groups["part"] and abs(math.log(ratio)) >= abs(math.log(own)) + math.log(1.5):
+            note("classes", "all runs", f"between the groups of `{name}` the edges are {ratio:.2f} times as long as "
+                 f"inside them, between the parts{twins} {own:.2f} times: `part` puts these edges into one class with "
+                 "shorter ones, and a comparison of path lengths with the stratified shuffle can depend on that "
+                 "(references/inputs.md, section 3)")
     return mean
 
 
@@ -214,6 +280,8 @@ def main():
     ap.add_argument("--runs", nargs="+", help="runs to describe (default: all runs of the study file)")
     ap.add_argument("--columns", nargs="+", default=[], help="further columns of nodes.csv or of the label table to "
                     "try as a grouping of the residues")
+    ap.add_argument("--contact-factor", type=float, default=1.5, help="smallest factor between the lengths of a "
+                    "contact in two conditions for graph_contacts.csv (default 1.5)")
     ap.add_argument("--out", type=Path, help="folder for the tables (default: the check folder beside the summary folder)")
     args = ap.parse_args()
     path = Path(args.config).resolve()
@@ -231,13 +299,18 @@ def main():
     nodes, found, same = groupings(inputs, labels, args.columns)
     ends = pd.read_csv(inputs / "endpoints.csv", keep_default_na=False)
     sources, targets = (ends.node[ends.role == r].to_numpy(dtype=int) for r in ("source", "target"))
-    name = lambda v: " ".join(str(nodes[c][v]) for c in ("domain", "resname", "resid") if c in nodes.columns) or str(v)  # noqa: E731
+
+    def name(v):
+        """The residue as the tables of the report print it: domain, residue type and number."""
+        get = lambda c: str(nodes[c][v]) if c in nodes.columns else ""                                   # noqa: E731
+        kind = get("resname")
+        return f"{get('domain')} {kind[:1].upper()}{kind[1:].lower()}{get('resid') or v}".strip()
 
     run_rows, classes, pairs, tables = [], [], [], {}
     for run in runs:
         e = pd.read_parquet(inputs / run / "edges.parquet")
         e["length"] = e[len_col].to_numpy(dtype=float) if len_col else -np.log(e.gc.to_numpy(dtype=float))
-        tables[run] = e[KEY + ["gc"]]
+        tables[run] = e[KEY + ["gc", "length"]]
         row, bare = describe_run(run, e, len(nodes), sources, targets)
         run_rows.append(row)
         c, g = class_rows(run, e, found)
@@ -261,7 +334,19 @@ def main():
         if bare:
             listed = ", ".join(f"{name(v)} (window {k})" for k, v in bare[:6]) + (", ..." if len(bare) > 6 else "")
             note("no edge", run, f"{len(bare)} cases of an end residue without any edge in a window: {listed}")
+    counts = {row["run"]: row["windows"] for row in run_rows}
+    if len(set(counts.values())) > 1:
+        most = max(counts.values())
+        fewer = ", ".join(f"{r} {k}" for r, k in counts.items() if k < most)
+        note("windows", "all runs", f"the runs do not have the same number of windows: {fewer}; the others {most}. "
+             "Say it in the report; a run is averaged over its own windows")
     pair_table = compare_runs(tables)
+    cond_of = {r["run"]: str(r.get("condition", r["run"])) for r in cfg["runs"]}
+    conds = [c for c in dict.fromkeys(str(c) for c in cfg.get("conditions") or [cond_of[r] for r in runs])
+             if any(cond_of[r] == c for r in runs)]
+    reference = str(cfg.get("reference_condition") or conds[0])
+    contacts = contact_rows(tables, cond_of, conds, reference, name, args.contact_factor) \
+        if len(conds) > 1 and reference in conds else []
     classes = pd.DataFrame(classes, columns=["run", "grouping", "groups", "edges_inside", "edges_between",
                                              "median_inside", "median_between", "ratio_between_inside", "explained"])
     mean = class_notes(classes, same)
@@ -275,6 +360,9 @@ def main():
     classes.to_csv(out / "graph_classes.csv", index=False)
     pd.DataFrame(pairs).to_csv(out / "graph_groups.csv", index=False)
     pair_table.to_csv(out / "graph_pairs.csv", index=False)
+    pd.DataFrame(contacts, columns=["node_i", "node_j", "residue_i", "residue_j", "condition", "reference", "direction",
+                                    "factor", "length_reference", "length_condition", "runs_reference",
+                                    "runs_condition", "contacts_compared"]).to_csv(out / "graph_contacts.csv", index=False)
     pd.DataFrame(NOTES, columns=["kind", "runs", "note"]).to_csv(out / "graph_notes.csv", index=False)
 
     pd.set_option("display.width", 220, "display.max_columns", 30)
@@ -286,6 +374,17 @@ def main():
               "ln(length))")
         t = classes[classes.run == "mean of the runs"].drop(columns="run")
         print(t.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+        by = next((g for g in ("chain", "segid", "part") if g in found), None)
+        groups = list(dict.fromkeys(found[by].tolist())) if by else []
+        if 2 <= len(groups) <= 14:                             # which chains belong together: read it from this table
+            g = pd.DataFrame(pairs)
+            g = g[g.grouping == by].groupby(["group_a", "group_b"]).median_length.mean()
+            square = pd.DataFrame("", index=groups, columns=groups)
+            for (a, b), v in g.items():
+                square.loc[a, b] = square.loc[b, a] = f"{v:.3g}"
+            print(f"\nmedian length of the edges between two groups of `{by}` (mean of the runs; diagonal: inside a "
+                  "group; empty: no edge). Groups joined by edges as short as those inside them form one unit")
+            print(square.to_string())
     for n in NOTES:
         print(f"NOTE {n['kind']} | {n['runs']} | {n['note']}")
     print(f"{len(runs)} runs, {len(NOTES)} notes -> {out}")

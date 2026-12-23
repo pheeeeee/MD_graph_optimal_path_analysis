@@ -10,9 +10,21 @@
 #   bash study.sh verify             stage 9: check of the report, test of the check, audit; compiles again
 #
 # The input tables themselves are yours to make before "inputs" (make_node_tables.py, make_gc_edges.py per run, or a
-# reader of your own): keep those commands in a script of the study. Another study file in the same folder:
-#   CONFIG=study_b.json TEXT_CHECKS=report/text_checks_b.py bash study.sh ...
-# Numbers of the text that are settings and not results (the audit of "verify"):  ALLOW="4 20 1,000" bash study.sh verify
+# reader of your own): keep those commands in a script of the study.
+#
+# Settings, all optional, as environment variables:
+#   CONFIG=study_b.json        another study file in the same folder (second_classes.py writes one). Its logs get the
+#                              name of the file as a prefix, so they do not replace those of study.json. Its "verify"
+#                              checks its own tables only; the audit of the whole report runs with study.json
+#   TEXT_CHECKS=FILE           the file with the numbers of the text (default: text_checks.py beside report.tex)
+#   NO_FIGURES=1               "report": tables and numbers only
+#   ALLOW="4 20 1,000"         "verify": numbers of the text that are settings and not results
+#   CHECKED_EXTRA="FILE ..."   "verify": result tables of the check of other study files that the same report draws on
+#   VALUES_EXTRA="PATH ..."    "verify": further CSV files with values of the report, or folders of them (the numbers
+#                              folder of another study file)
+#   OWN_TABLES="NAME ..."      "verify": tables of your own in the numbers folder whose cells the text checks cover
+#
+# After an interruption run the same stage again: a run folder with a manifest.json is complete and is skipped.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 source ./env.sh
@@ -33,37 +45,46 @@ PY
 )"
 REPORT=$(dirname "$TABLES")                  # the folder with report.tex
 TEXT=${TEXT_CHECKS:-$REPORT/text_checks.py}
+TAG=""                                       # prefix of the logs of another study file
+[[ $CONFIG == study.json ]] || TAG="$(basename "${CONFIG%.json}")_"
 mkdir -p logs
 
 compile() {                                  # three passes; then what must be empty before the report is finished
     [[ -f $REPORT/report.tex ]] || { echo "no $REPORT/report.tex yet: copy the skeleton (templates/report/)"; return 0; }
     (cd "$REPORT" && for pass in 1 2 3; do "$PDFLATEX" -interaction=nonstopmode -halt-on-error report.tex > /dev/null \
         || { tail -30 report.log; exit 1; }; done)
-    echo "report.log: $(grep -c 'undefined\|Overfull' "$REPORT/report.log" || true) lines with 'undefined' or 'Overfull'"
-    echo "sessions: $(cat "$REPORT"/sessions/*.tex | grep -c '\\tofill{' || true) places left to fill"
+    echo "report.log: $(grep -c 'undefined\|Overfull\|Float too large' "$REPORT/report.log" || true) lines with 'undefined', 'Overfull' or 'Float too large'"
+    local left
+    left=$( { cat "$REPORT"/sessions/*.tex; sed -n '/\\begin{document}/,$p' "$REPORT/report.tex"; } | grep -c '\\tofill{' || true)
+    echo "text: $left places left to fill (sessions, and title, date and abstract of report.tex)"
     grep -o 'Output written.*' "$REPORT/report.log" || true
 }
 
 step() {                                     # one script of the skill: the whole output to logs/, its last lines here
     local name=$1 lines=$2
     shift 2
-    "$PYTHON" "$S/$name.py" --config "$CONFIG" "$@" > "logs/$name.log" 2>&1 || { tail -40 "logs/$name.log"; exit 1; }
-    tail -n "$lines" "logs/$name.log"
+    "$PYTHON" "$S/$name.py" --config "$CONFIG" "$@" > "logs/$TAG$name.log" 2>&1 || { tail -40 "logs/$TAG$name.log"; exit 1; }
+    tail -n "$lines" "logs/$TAG$name.log"
 }
 
 case ${1:?stage: inputs | run | check | summary | report | verify} in
 inputs)
     step check_outputs 1 --inputs-only
-    step describe_graphs 40
+    step describe_graphs 60
     ;;
 run)
     shift
     [[ ${1:-} == all ]] && set -- "${RUNS[@]}"
     [[ $# -gt 0 ]] || { echo "name the runs, or: run all"; exit 2; }
+    timed=()                                 # with GNU time the log also holds the largest memory of the run
+    [[ -x /usr/bin/time ]] && timed=(/usr/bin/time -v)
     for run in "$@"; do
+        log="logs/${TAG}run_$run.log"        # appended to: a restart does not replace the record of the first pass
+        echo "=== $(date '+%Y-%m-%d %H:%M:%S') run_all.sh $run $INPUTS $RESULTS" >> "$log"
         start=$SECONDS
-        bash "$S/run_all.sh" "$run" "$INPUTS" "$RESULTS" > "logs/run_$run.log" 2>&1 || { tail -40 "logs/run_$run.log"; exit 1; }
-        echo "$run: done in $((SECONDS - start)) s (logs/run_$run.log)"
+        ${timed[@]+"${timed[@]}"} bash "$S/run_all.sh" "$run" "$INPUTS" "$RESULTS" >> "$log" 2>&1 || { tail -40 "$log"; exit 1; }
+        memory=$(grep 'Maximum resident set size' "$log" | tail -1 | awk '{printf "%.0f MB", $NF / 1024}' || true)
+        echo "$run: done in $((SECONDS - start)) s${memory:+, largest memory $memory} ($log)"
     done
     ;;
 check)
@@ -78,18 +99,35 @@ summary)
     step check_summary 1
     ;;
 report)
-    step report 0
-    grep -E '^(wrote|positions:|--- .*numbers)' logs/report.log || true
+    if [[ -n ${NO_FIGURES:-} ]]; then step report 0 --no-figures; else step report 0; fi
+    grep -E '^(wrote|positions:|--- .*numbers)' "logs/${TAG}report.log" || true
     compile
     ;;
 verify)
     typed=()
     [[ -f $TEXT ]] && typed=(--text-checks "$TEXT")
-    step check_report 1 ${typed[@]+"${typed[@]}"}
-    step test_the_check 1 ${typed[@]+"${typed[@]}"} --per-table 3
     read -r -a allow <<< "${ALLOW:-}"
+    read -r -a checked <<< "${CHECKED_EXTRA:-}"
+    read -r -a values <<< "${VALUES_EXTRA:-}"
+    read -r -a own <<< "${OWN_TABLES:-}"
+    step check_report 1 ${typed[@]+"${typed[@]}"}
+    step test_the_check 1 ${typed[@]+"${typed[@]}"} --per-table 3 ${own[@]+--own-tables "${own[@]}"}
+    if [[ -n $TAG ]]; then                   # another study file: its tables are part of a report that study.json owns
+        echo "the audit of the whole report runs with the first study file:"
+        echo "  CHECKED_EXTRA=$NUMBERS/check_report.csv VALUES_EXTRA=$NUMBERS bash study.sh verify"
+        exit 0
+    fi
+    extra=()
+    for path in ${values[@]+"${values[@]}"}; do
+        if [[ -d $path ]]; then
+            for f in "$path"/*.csv; do [[ $(basename "$f") == check* ]] || extra+=("$f"); done
+        else
+            extra+=("$path")
+        fi
+    done
     "$PYTHON" "$S/audit_numbers.py" --tex "$REPORT"/report.tex "$REPORT"/sessions/*.tex --values "$NUMBERS" \
-        --allow ${allow[@]+"${allow[@]}"} --checked "$NUMBERS/check_report.csv"
+        ${extra[@]+--extra "${extra[@]}"} --allow ${allow[@]+"${allow[@]}"} \
+        --checked "$NUMBERS/check_report.csv" ${checked[@]+"${checked[@]}"}
     compile                                  # after the check: the report prints the counts that the check just wrote
     ;;
 *)

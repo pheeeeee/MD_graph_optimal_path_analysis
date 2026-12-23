@@ -141,16 +141,23 @@ python scripts/report.py           # reads study.json and the summary tables
 ## 7. LaTeX practice
 
 - Wide tables: `\resizebox{\linewidth}{!}{\input{tables/...}}`. Use it only for tables wider than the text; it also
-  enlarges narrow ones. Very wide tables (the rank tables) go on landscape pages (`pdflscape`).
+  enlarges narrow ones. Very wide tables (the rank tables) go on landscape pages (`pdflscape`), one table per
+  page with `\clearpage` between them: a second table in the same `landscape` environment is otherwise moved to a
+  float page that is not turned and is cut at the page edge, and the log says nothing. Only the rendered page
+  shows it.
+- The skeleton has one switch for the kind of weight, `\ifstiffness` in `report.tex`: `\stiffnesstrue` for an
+  edge length that is a variance, `\stiffnessfalse` for −ln of a correlation. Definitions, captions and limits
+  follow it.
 - Check which packages the report's preamble loads before using a command. A small TeX installation may lack fonts:
   with `fontenc` T1 and without `lmodern` the text is set in bitmap fonts (the skeleton loads `lmodern` if it is
   installed), and there may be no bold italic (never put emphasis inside bold).
 - Text you type must be LaTeX: Greek letters in math mode (`$\gamma\varepsilon$`, not γε), underscores escaped
   (`epsilon\_g`), percent signs escaped. A raw Greek letter or underscore from a table name or from pasted text
   stops pdflatex. `report.py` converts the cells of its tables itself.
-- Compile until references are stable (two or three passes), then search the log for `undefined` and `Overfull`.
-  Both must be absent. Search the section files for `\tofill{`: none may remain, and the compiled text shows no red
-  note.
+- Compile until references are stable (two or three passes), then search the log for `undefined`, `Overfull` and
+  `Float too large`. All must be absent; a figure with a long caption can be too tall for the page, and then the
+  caption is the thing to shorten. Search the section files for `\tofill{`: none may remain, and the compiled
+  text shows no red note.
 - LaTeX writes outside the report folder unless told otherwise: caches and generated fonts go to a folder of the
   TeX installation or of the home directory. Where nothing may be written outside the project, set `TEXMFVAR`,
   `TEXMFCACHE` and `VARTEXFONTS` to a folder of the study, as `templates/env.sh` does.

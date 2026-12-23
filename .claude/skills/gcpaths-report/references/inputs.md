@@ -122,8 +122,24 @@ outside (0, 1). `--manifest <inputs>/manifest.json` records the conversion. With
 compares an existing table at `--out` with the raw table, row by row: use it to show that the edge tables hold
 exactly the edges of the graph set.
 
-When the graphs live in a store with its own layout (several files per run, an index of runs), write a small reader
-that produces the same table, and keep the checks.
+A graph set in **one table for all runs**, with its own column names, needs no reader: call the script once per
+run with the names of the columns.
+
+```bash
+for run in run1 run2 run3; do
+    python scripts/make_gc_edges.py --edges graphs/all_runs.parquet --run-column simulation --run $run \
+        --window-column frame_block --i-column res_a --j-column res_b --kind correlation --column gcorr \
+        --renumber-windows --out <inputs>/$run/edges.parquet --manifest <inputs>/manifest.json
+done
+```
+
+The two residues of a contact may come in either order. `--renumber-windows` maps the window numbers of the input
+to 0 to K−1 in rising order and prints the mapping; if a number is missing in between it says so, because the
+windows after the gap move up and the output no longer shows it. Decide then whether the run is used as it is, and
+say it in the report. A window table of your own (`run, window, t_first_ns, t_last_ns`) keeps the times.
+
+When the graphs live in a store with another layout (several files per run, an index of runs), write a small reader
+that produces a plain edge table, and keep the checks.
 
 ## 3. Labels: `part`, `domain`, `module`, and the label table
 
@@ -143,21 +159,32 @@ changes afterwards.
   the column out when sources and targets lie in the same part (`adapting.md`, section 4).
 
 **Decide `part` from the weights, before the first run.** When several chains form one folded unit (the two chains
-of a heterodimer, the subunits of one module), the edges between those chains are as stiff as the edges inside
-them, and the soft edges are the interfaces between the units. With `part` = chain the class "between parts" then
-mixes both kinds, and the stratified shuffle can say the same as the plain one. `scripts/describe_graphs.py` (section
+of a heterodimer, the subunits of one module), the edges between those chains can be nearly as stiff as the edges
+inside them, while the soft edges are the interfaces between the units. With `part` = chain the class "between
+parts" then mixes both kinds, and the stratified shuffle can say the same as the plain one. `scripts/describe_graphs.py` (section
 7) shows it: for every grouping of the residues that the tables hold (`part`, the chain, `domain`, and `class` of
 the label table) it gives the median length of the edges inside a group and between groups, and `explained`, the
 share of the variance of ln(length) that these two classes explain.
 
 - Put the groupings you want to compare into the label table first: the chain is there already; add as `class`
   the units a path travels through (the part with the sources, each unit in between, the part with the targets).
-- Take as `part` the grouping with the largest `explained`. If two are close, keep the chain: it is the choice
-  that assumes least. The script prints a note when another grouping explains at least twice as much as `part`, and at least 0.05 more.
+  If nothing names the units, read them from the data: `describe_graphs.py` prints the median length of the edges
+  between every two chains. Chains joined by edges about as short as the edges inside them form one unit; the
+  long edges are the interfaces between units. Write the rule you used into the plan. Further grouping columns
+  can stand in the label table under names of their own and are tried with `--columns`.
+- Take as `part` the grouping with the largest `explained` when it is clearly the largest: the script prints a
+  note when another grouping explains at least twice as much as `part`, and at least 0.05 more. Otherwise keep the
+  chain: it is the choice that assumes least.
+- Read the ratio as well. A coarser grouping can have a much larger ratio than `part` and still a small
+  `explained`: then a few edges between its groups are much longer than all others. These are usually the
+  interfaces that every path from the sources to the targets has to cross. With `part` = chain they are shuffled
+  together with the shorter edges between the chains of one unit, so the shuffled paths come out shorter than the
+  observed ones for that reason alone. The script notes this case too: run the coarser grouping as a second set
+  of classes and report both.
 - Write the table and the choice into the plan. A grouping of your own is an assumption: say so in the report,
-  where the stratified shuffle is defined.
-- If the choice is not clear, or a conclusion of the shuffle section would depend on it, run the second choice as
-  well and report both (`adapting.md`, section 6, "A second set of classes").
+  where the stratified shuffle is defined, and run the chain as a second set of classes
+  (`scripts/second_classes.py --part chain`; `adapting.md`, section 6). The same holds whenever the script
+  printed a note on the classes: you cannot tell whether a conclusion depends on them without the second result.
 - If no grouping explains more than about 0.01, the two classes do not differ. Keep the chain, and say in the
   report that the stratified shuffle could not test more than the plain one.
 
@@ -215,9 +242,10 @@ every key. All later scripts read this one file.
 
 ## 6. Manifest
 
-Write `<inputs>/manifest.json` with the date, the graph set, and the SHA-256 of every table written and of every file
-read (`make_gc_edges.py --manifest` adds one record per edge table). The package records the hashes of its inputs in
-the manifest of every command, so a later check can prove that the outputs belong to these tables.
+`<inputs>/manifest.json` holds the date, the files read and the tables written, each with its SHA-256:
+`make_node_tables.py --manifest` and `make_gc_edges.py --manifest` add their records to it, one per call. A reader
+of your own adds the same for what it reads and writes. The package records the hashes of its inputs in the
+manifest of every command, so a later check can prove that the outputs belong to these tables.
 
 ## 7. Checks before any run
 
@@ -242,12 +270,14 @@ Then look at the graphs themselves, still before any run:
 python scripts/describe_graphs.py
 ```
 
-It writes five small tables into the check folder and prints its notes:
+It writes small tables into the check folder and prints its notes:
 
 - `graph_runs.csv`: per run the windows, edges and contacts, residues without an edge, the pairs of a source and a
   target that are connected at all, the range of the edge length, and a value that repeats;
 - `graph_classes.csv`, `graph_groups.csv`: the edges inside and between the groups of every grouping (section 3);
 - `graph_pairs.csv`: every pair of runs: the same contacts? the same weights?
+- `graph_contacts.csv`: with two or more conditions, the contacts whose weight separates a condition from the
+  reference in every run. Where there are some, the difference between the conditions is already in these edges;
 - `graph_notes.csv`: what needs a sentence in the plan and in the report.
 
 `pitfalls.md` ("What the graphs themselves tell you") says what to do with each kind of note. The numbers of these

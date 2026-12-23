@@ -32,7 +32,10 @@ study.json, block "report" (all optional; see summarize.py for the rest of the f
   "positions"       a table node, x, y, z (one position per residue) for the maps
   "view"            {"left": [chains], "right": [chains]}: which chains lie left and right in the maps
   "map_right"       the same for the maps of each run, as the package tool takes it: "A,B>C,D" (target groups)
-  "map_color_column"  column of nodes.csv that colours the residues in the maps of each run (default: part)
+  "map_color_column"  column of nodes.csv that colours the residues in the maps of each run (default: part). With
+                    more than about five values the legend of these maps is wider than the figure
+  "positions_unit", "map_scale_bar"   unit of the positions (default Å) and length of the scale bar of the maps of
+                    each run (default 50; 0: none, also the default when the residues are drawn as dots)
   "map_traces"      true: the residues of a chain are joined to a trace; false: residues as dots. Default: decided
                     from the positions. A trace is drawn when residues that follow each other in a chain lie as
                     close as residues in contact (90th percentiles), as in a structure and not in a schematic layout
@@ -149,12 +152,12 @@ class Study:
 
 
 def node_table():
-    """nodes.csv with the columns of the label table, if the study has one, in place of its own."""
+    """nodes.csv with the label columns of the label table, if the study has one, in place of its own."""
     nodes = pd.read_csv(S.inputs / "nodes.csv", keep_default_na=False, dtype=str)
     if S.labels is not None:
         extra = pd.read_csv(S.labels, keep_default_na=False, dtype=str)
-        for c in extra.columns:
-            if c != "node":
+        for c in ("node_id", "chain", "class", "region", "region_source"):
+            if c in extra.columns:
                 nodes[c] = extra[c].to_numpy()
     return nodes
 
@@ -1131,7 +1134,7 @@ def condition_maps(D):
     vr = P.v.max() - P.v.min()
     ur, vh = P.u.max() - P.u.min() + 2 * MAP_PAD, 1.19 * vr
     n = len(S.conds) + 1
-    width_in, ncols = 6.5, min(3, n)
+    width_in, ncols = 6.5, (n if n <= 4 else 3)                # four panels in one row: no row for the key alone
     nrows = -(-n // ncols)
     pw = width_in / ncols
     ph = pw * vh / ur
@@ -1141,7 +1144,8 @@ def condition_maps(D):
         fig.subplots_adjust(left=0, right=1, top=1 - TITLE_IN / h, bottom=LEGEND_IN / h, wspace=0, hspace=TITLE_IN / ph)
         for ax, c in zip(axes.flat, S.conds):
             edges, routers = map_data(D, c)
-            draw_map(ax, P, edges, routers, f"{c}, mean of {len(S.cond_runs[c])} runs" if c in S.multi else c)
+            many = f"{len(S.cond_runs[c])} runs" if ncols == 4 else f"mean of {len(S.cond_runs[c])} runs"
+            draw_map(ax, P, edges, routers, f"{c}, {many}" if c in S.multi else c)
         draw_key(axes.flat[len(S.conds)], P, pw)
         for ax in axes.flat[n:]:
             ax.axis("off")
@@ -1408,6 +1412,9 @@ def package_maps():
         call = [sys.executable, str(tool), command, "--runs", str(work / "runs.csv"), "--ncols", str(min(4, len(rows))),
                 "--out", str(work), "--format", "pdf", "--overwrite"]
         call += ["--color-column", column, "--colors", colours] if coloured else []
+        # a scale bar only where a distance in the positions is a distance in the structure
+        call += ["--scale-bar", str(S.rep.get("map_scale_bar", 50 if position_facts()[2] else 0)),
+                 "--unit", str(S.rep.get("positions_unit", "Å"))]
         call += ["--right", S.rep["map_right"]] if S.rep.get("map_right") else []
         call += ["--label-top", "3"] if command == "routers" else []
         done = subprocess.run(call, capture_output=True, text=True, env=env)

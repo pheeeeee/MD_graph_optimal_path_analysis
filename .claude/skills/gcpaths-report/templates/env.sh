@@ -1,4 +1,4 @@
-# Environment of a study. Copy this file into the study folder, set the three marked values, and source it from
+# Environment of a study. Copy this file into the study folder, set the five marked values, and source it from
 # the study folder before any command:   source ./env.sh
 #
 # With it, nothing is written outside the study folder: caches, temporary files and generated fonts go to .cache/,
@@ -11,7 +11,11 @@ export PDFLATEX=pdflatex                              # SET: the pdflatex to com
 export STUDY=$PWD
 export S=$GCPATHS_CLONE/.claude/skills/gcpaths-report/scripts        # the scripts of the skill; they are not edited
 export GIT_OPTIONAL_LOCKS=0                           # git status must not refresh the index of the clone
-export GCPATHS_COMMIT=${GCPATHS_COMMIT:-$(git -C "$GCPATHS_CLONE" rev-parse HEAD)}    # run_all.sh stops at another commit
+export GCPATHS_COMMIT=SET_THE_COMMIT                  # SET: the commit of the clone that the plan records, read once when
+#   the study starts (GIT_OPTIONAL_LOCKS=0 git -C "$GCPATHS_CLONE" rev-parse HEAD). run_all.sh stops when the clone
+#   is at another commit or has a local change. Do not read it from the clone here: the guard would compare the
+#   clone with itself, and a clone that moved between two sessions would go unnoticed.
+export GCPATHS_VERSION=SET_THE_VERSION                # SET: gcpaths.__version__ at that commit, for example 0.1.0
 export PYTHONPATH=$GCPATHS_CLONE/src
 export PYTHONNOUSERSITE=1 PYTHONDONTWRITEBYTECODE=1
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 NUMEXPR_NUM_THREADS=1   # one thread: same bits every run

@@ -58,7 +58,12 @@ checked above, the copy in the sentence only here. The file is run with these na
   NODES      one row per residue: node, label, chain, domain, region, role (source, target, other), group
   NAME       {residue as the tables print it, with or without the region in brackets: node}
   PAIRS      one row per pair with a path: run, condition, window, source, target, group, d, n, n_min, h, m, c,
-             weakest (class of the weakest step), path (the residues from the source to the target)
+             weakest (class of the weakest step), path (the residues from the source to the target), and with a
+             target region: entry (module of the first residue inside), exit (domain of the residue before it),
+             crossing (the two residues of the first crossing: inside, outside)
+  uses_edge(a, b), passes(nodes)   Boolean columns of PAIRS: the path has the step between the residues a and b;
+             the path passes through one of the residues (its ends not counted). Use them with share(...)
+  claim(label, holds)   a statement that is true or false: passes only if holds is True (see below)
   share(flag, among=None)   per run, the mean over its windows of the share of the pairs with a path for which flag
              holds; flag and among are Boolean columns of PAIRS, among restricts the pairs that are counted
   B_WINDOW[run, window], B_RUN[run], B_COND[condition]   router share of every residue, an array over the nodes
@@ -69,7 +74,16 @@ checked above, the copy in the sentence only here. The file is run with these na
   TESTS      the shuffle test of every pair: run, condition, test, window, source, target, p_shorter, p_longer, ratio
   ADDED, LOST, LARGEST  [run]: removal of a residue: mean added length, share of the pairs that lose every path,
              largest added length (arrays over the nodes), and LISTED[run]: the residues the package removed
+  CHANGES[condition], H_CHANGES[condition]   every other condition against the reference, weighted and hop:
+             (difference of the two means, +1 gain / -1 loss / 0 by the rule of a change, whether the change is
+             consistent), three arrays over the nodes
+  rank(B), spearman(x, y), correlation(B, B2), concentration(B), in_common(set, set, ...)   as the tables use
+             them: ranks with shared ranks, rank correlation with ties, rank correlation of two router shares
+             over the residues on a path, (largest share, sum of the 20 largest, effective number), residues in
+             all of several router sets
   KBT        k_B T of the block "length", or None
+  NUMBERS    the folder of the tables as shown (the copy, when the check runs on a copy): read a table of your own
+             from here, so that the test of the check reaches it
   EDGES[run] the edge table of a run (window, node_i, node_j, gc, the columns of the input table) with a column
              "length", the length of every edge; for statements about the graphs themselves
   ROOT, INPUTS, RESULTS   the folder of study.json, of the input tables and of the package outputs (pathlib.Path),
@@ -86,8 +100,10 @@ Invented examples:
   chk("edges of run apo_1, all windows", len(EDGES["apo_1"]), "9,876")
   chk("checks of the inputs and outputs", len(pd.read_csv(ROOT / "results/gcpaths_check/checks.csv")), "615")
 
-A claim with "every", "none" or "only" is a check as well: chk(label, float(value == 1.0), "1"), once per window,
-run or condition it speaks of.
+A claim with "every", "none" or "only" is a check as well, once per window, run or condition it speaks of, and
+it needs an exact form: claim("every path at 10 mM passes through lid Asp12", (B == 1.0).all()), or a count. A
+check such as chk(label, share, "100") is not exact: an expected value without decimals accepts everything from
+99.5 to 100.5, and "0" everything below 0.5.
 """
 from __future__ import annotations
 
@@ -456,7 +472,7 @@ class Data:
         for run in S.runs:
             rows += self.follow(run)
         self.pairs = pd.DataFrame(rows, columns=["run", "condition", "window", "source", "target", "group", "d", "n",
-                                                 "n_min", "m", "c", "weakest", "path"])
+                                                 "n_min", "m", "c", "weakest", "path", "entry", "exit", "crossing"])
         self.pairs.insert(9, "h", self.pairs.n - self.pairs.n_min)         # extra steps
 
         windows = {r: range(k) for r, k in self.K.items()}
@@ -513,6 +529,7 @@ class Data:
                     rec.pairs[name] += 1
                     rec.through[name][between] += 1
                 rec.at_end[[s, t]] += 1
+                entry, leaves, crossing = "", "", None
                 if region:
                     j = next(i for i, v in enumerate(path) if L.inside[v])  # the first residue in the target region
                     a, b = path[j], path[j - 1]
@@ -521,9 +538,10 @@ class Data:
                     rec.exit[L.domain[b]] += 1
                     rec.own[g] += L.module[a] == L.module[t]
                     rec.own_group[g] += group(L.module[a]) == group(L.module[t])
+                    entry, leaves, crossing = L.module[a], L.domain[b], (a, b)
                 x, y = steps[k]
                 rows.append((run, S.cond_of[run], w, s, t, g, d, len(steps), fewest[w, s, t], lens[k], lens[k] / d,
-                             L.class_of[L.cls[x], L.cls[y]], path))
+                             L.class_of[L.cls[x], L.cls[y]], path, entry, leaves, crossing))
         return rows
 
     def package_shares(self, run, folder):
@@ -974,8 +992,25 @@ def text_checks(path, D):
         flag = pd.Series(flag, index=D.pairs.index)
         value = D.per_window(flag if among is None else flag[among])
         return pd.Series({r: value(r) for r in S.runs})
+    def claim(label, holds):
+        """A statement that is true or false ("every", "none", "only", "the same"): passes only if it holds."""
+        record(f"text: {label}", "true", str(bool(holds)).lower(), bool(holds))
+
+    def uses_edge(a, b):
+        """Per pair of PAIRS: whether its path has the step between the residues a and b."""
+        return D.pairs.path.map(lambda p: any({x, y} == {a, b} for x, y in zip(p, p[1:])))
+
+    def passes(nodes):
+        """Per pair of PAIRS: whether its path passes through one of the residues, its two ends not counted."""
+        wanted = {int(v) for v in np.atleast_1d(nodes)}
+        return D.pairs.path.map(lambda p: any(v in wanted for v in p[1:-1]))
+    compared = bool(S.reference) and len(S.conds) > 1
     names = {"chk": lambda label, got, expected: chk(f"text: {label}", got, expected),
              "chk_range": lambda label, values, expected: chk_range(f"text: {label}", values, expected),
+             "claim": claim, "uses_edge": uses_edge, "passes": passes, "NUMBERS": S.numbers,
+             "spearman": spearman, "rank": rank, "correlation": correlation, "concentration": concentration,
+             "in_common": in_common, "CHANGES": changes(D, D.B) if compared else {},
+             "H_CHANGES": changes(D, D.H) if compared else {},
              "RUNS": list(S.runs), "CONDS": list(S.conds), "RUNS_OF": S.runs_of, "COND_OF": S.cond_of, "WINDOWS": D.K,
              "NODES": L.table(), "NAME": L.name, "PAIRS": D.pairs, "share": share, "TO_RUN": D.to_run,
              "TO_COND": D.to_cond, "Z": D.z, "P_HIGH": D.p_high, "P_LOW": D.p_low, "TESTS": D.tests, "ADDED": D.added,

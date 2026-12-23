@@ -8,6 +8,7 @@ inputs) and `place-files.sh` (copies the inputs into the working folder). They c
 |---|---|
 | `full-study-two-synthetic-runs` | the whole chain with correlation weights and two single runs, without a question to the user |
 | `full-study-stiffness-replicas` | the whole chain with stiffness weights, replicas, a reference condition and unequal windows; a run that is not independent, and shuffle classes that have to be chosen from the weights |
+| `full-study-correlation-three-concentrations` | the whole chain on other data: correlation weights in one long table for all runs, three ordered conditions with two independent runs each, a run with fewer windows, no positions |
 | `stiffness-weights-to-edge-length` | a request that covers one stage: how a stiffness becomes an edge length, and the input checks |
 | `checks-user-summary-against-outputs` | text supplied by the user is checked statement by statement before it enters the report; two statements are false on purpose |
 
@@ -30,6 +31,13 @@ about three times as long as those inside a unit. The residue table gives only t
 added after the first blind run of this case, which found the dependent run and the units without being asked;
 the skill now leads to both at stage 3 (`scripts/describe_graphs.py`).
 
+The third case uses the same network under other names (chains C and D; K and M; W, X, Y and Z) with six runs that
+are drawn independently: the edge length −ln r of `control` is moved towards that of `channel` by the level of the
+condition (0, 0.5, 1), multiplied by a random factor per edge and window, and 3 % of the edges of every window are
+left out at random. The runs therefore share neither weights nor contact lists, and the effect grows with the
+concentration. The edges of all runs come in one table with other column names, windows counted from 1 and the two
+residues of a contact in either order.
+
 **Testing blind.** An agent that is given this skill folder can list `evals/` and read what the graders expect. For
 a test, give the agent a copy of the skill without this folder.
 
@@ -39,5 +47,5 @@ From the skill folder, with Claude Code 2.1.269 or later:
 claude plugin eval . --scaffold --allow-tools Write,Edit,Bash
 ```
 
-The two full studies need a Python environment with the package's dependencies, NetworkX and matplotlib, and take
-much longer than the other two.
+The three full studies need a Python environment with the package's dependencies, NetworkX and matplotlib, and a
+LaTeX installation, and take much longer than the other two (about an hour each).

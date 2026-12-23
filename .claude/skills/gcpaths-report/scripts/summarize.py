@@ -208,11 +208,12 @@ class Labels:
         N = len(nodes)
         if S.labels is not None:                                            # labels that the package does not read
             extra = pd.read_csv(source(S.labels), keep_default_na=False, dtype=str)
-            cols = [c for c in extra.columns if c != "node"]
-            check("V1 inputs", "the label table has one row per residue, in the order of nodes.csv, and only columns "
-                  f"that the package does not read ({', '.join(LABEL_ONLY)})",
-                  "node" in extra.columns and extra.node.tolist() == nodes.node.tolist() and set(cols) <= set(LABEL_ONLY),
-                  sorted(set(cols) - set(LABEL_ONLY)))
+            cols = [c for c in extra.columns if c in LABEL_ONLY]     # other columns (groupings to try) are not used
+            read_by_package = sorted(set(extra.columns) & {"part", "domain", "module"})
+            check("V1 inputs", "the label table has one row per residue, in the order of nodes.csv, and none of the "
+                  "columns that the package reads from nodes.csv (part, domain, module)",
+                  "node" in extra.columns and extra.node.tolist() == nodes.node.tolist() and not read_by_package,
+                  read_by_package)
             for c in cols:
                 nodes[c] = extra[c].to_numpy()
         col = lambda name, default: nodes[name] if name in nodes.columns else default                   # noqa: E731

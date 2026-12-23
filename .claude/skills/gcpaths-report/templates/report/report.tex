@@ -21,11 +21,27 @@
 \usepackage{hyperref}
 \graphicspath{{figures/}}
 
+% The weight of the graphs. \stiffnesstrue: the length of an edge is a variance (a stiffness weight), and a path has
+% a nominal stiffness K. \stiffnessfalse: the length of an edge is -ln r of a correlation r; no K, no unit, and
+% "softest" reads "weakest". The sections switch their definitions, captions and limits on it.
+\newif\ifstiffness
+\stiffnesstrue
+\newcommand{\weakest}{\ifstiffness softest\else weakest\fi}
+\newcommand{\lengthunit}{\ifstiffness\ (\AA$^2$)\fi}
+
 \newcommand{\tofill}[1]{\textcolor{red}{[#1]}}
 \newcommand{\tablefile}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1}}%
   {\tofill{table \detokenize{#1} not generated yet}}}
 \newcommand{\figurefile}[1]{\IfFileExists{figures/#1.pdf}{\includegraphics[width=\linewidth]{#1}}%
   {\tofill{figure \detokenize{#1} not generated yet}}}
+% A table whose size grows with the study (one row per window, per residue): printed as it is, and scaled down only
+% if it is wider than the text or taller than a page allows. Without this a long table is "too large for page".
+\newsavebox{\fitbox}
+\newcommand{\fittable}[1]{\sbox{\fitbox}{\tablefile{#1}}%
+  \ifdim\wd\fitbox>\linewidth \sbox{\fitbox}{\resizebox{\linewidth}{!}{\usebox{\fitbox}}}\fi
+  \ifdim\dimexpr\ht\fitbox+\dp\fitbox\relax>0.8\textheight
+    \sbox{\fitbox}{\resizebox*{!}{0.8\textheight}{\usebox{\fitbox}}}\fi
+  \usebox{\fitbox}}
 % The counts of the last check of this report: \checksall, \checkscells, \checkstext, \checksfailed. They are never
 % typed. check_report.py writes them into tables/check_counts.tex; compile after its last run.
 \IfFileExists{tables/check_counts.tex}{\input{tables/check_counts.tex}}{%
