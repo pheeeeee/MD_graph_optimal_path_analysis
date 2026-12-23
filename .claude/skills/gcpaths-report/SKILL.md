@@ -237,4 +237,4 @@ Everything else: decide, write the decision down, continue.
 | `scripts/test_the_check.py` | stage 9: changes values in copies of the tables and of the text checks and confirms that the check catches them |
 | `scripts/audit_numbers.py` | stage 9: looks up every number of the report text in the generated files and among the checked values |
 | `templates/` | `study.json` with every key explained, the layout of a study, `env.sh` and `study.sh` (the environment, and one command per stage), LaTeX skeletons of the report sections, a job script; start with its `README.md` |
-| `evals/` | never while doing a study: test cases for whoever changes this skill |
+| `evals/`, `tests/` | never while doing a study: test cases and a self-test for whoever changes this skill (`CONTRIBUTING.md` of the repository) |

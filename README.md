@@ -19,6 +19,11 @@ pandas tables.
 
 Equally short paths are counted exactly, so results do not depend on how ties are broken.
 
+Besides the package, the repository holds an **agent skill** that takes a whole study from residue graphs to a
+verified report, for any system and for other edge weights than a correlation
+([below](#agent-skill-from-graphs-to-a-verified-report)). [CONTRIBUTING.md](CONTRIBUTING.md) says how the
+repository is organized, and how to change the package or the skill and test the change.
+
 [demo.ipynb](demo.ipynb) runs every analysis on a small toy network and checks each result against an independent
 computation (NetworkX enumeration of paths, recomputation from the definitions).
 [tutorial/walkthrough.ipynb](tutorial/README.md) runs the whole workflow, router ranking and path maps included, on a
@@ -181,6 +186,13 @@ python -m pytest
 
 The tests compare against NetworkX (distances, all shortest paths, subset betweenness), brute-force enumeration of
 paths (ties, knockouts, entry modules) and direct recomputation (shuffles), and check the command-line interface.
+
+The scripts of the agent skill have a self-test of their own, a small study on synthetic data with known answers
+(about two minutes; see [CONTRIBUTING.md](CONTRIBUTING.md)):
+
+```bash
+bash .claude/skills/gcpaths-report/tests/selftest.sh
+```
 
 ## Citation and license
 

@@ -39,7 +39,12 @@ concentration. The edges of all runs come in one table with other column names, 
 residues of a contact in either order.
 
 **Testing blind.** An agent that is given this skill folder can list `evals/` and read what the graders expect. For
-a test, give the agent a copy of the skill without this folder.
+a test, give the agent a copy of the skill without this folder (and without `tests/`, which holds some of the
+answers).
+
+**A fast test first.** `../tests/selftest.sh` runs every script on the data of the second case in about two
+minutes and compares with known answers. It shows that the scripts still work; only an agent run shows whether the
+instructions do.
 
 From the skill folder, with Claude Code 2.1.269 or later:
 

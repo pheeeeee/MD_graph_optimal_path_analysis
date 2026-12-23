@@ -19,7 +19,9 @@
   `make_gc_edges.py`, `describe_graphs.py`, `second_classes.py`, `run_all.sh`, `check_outputs.py`,
   `reachability.py`, `summarize.py`, `check_summary.py`, `report.py`, `check_report.py`, `test_the_check.py`,
   `audit_numbers.py`); an environment file and a driver with one command per stage; LaTeX skeletons of the report
-  sections, for stiffness and for correlation weights; test cases. `AGENTS.md` points agents to it.
+  sections, for stiffness and for correlation weights; test cases; a self-test of the scripts
+  (`tests/selftest.sh`). `AGENTS.md` points agents to it, and `CONTRIBUTING.md` says how to change the package or
+  the skill and how to test the change.
 
 ## 0.1.0 (2026-12-01)
 

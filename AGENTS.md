@@ -10,3 +10,6 @@
   system and are driven by the input tables and one `study.json`; they are not edited for a study.
 - **Using the package in a study.** Use it from a clone at a recorded commit, or install it. Do not edit the package
   or the scripts of the skill for a study, and keep study code, data and reports outside this repository.
+- **Changing this repository.** [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the tests: `python -m pytest`
+  for the package, `bash .claude/skills/gcpaths-report/tests/selftest.sh` for the scripts of the skill. Nothing from
+  a real study goes into this public repository.
