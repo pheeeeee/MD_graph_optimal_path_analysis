@@ -1,0 +1,15 @@
+node,role,group,segid,resid,resname
+29,source,,A,1,GLN
+30,source,,A,2,HIS
+31,source,,A,3,ILE
+55,source,,B,1,ALA
+56,source,,B,2,GLN
+57,source,,B,3,MET
+87,target,gamma,G,7,SER
+88,target,gamma,G,8,SER
+95,target,epsilon_g,E,7,HIS
+96,target,epsilon_g,E,8,TRP
+103,target,delta,D,7,GLY
+104,target,delta,D,8,PHE
+111,target,epsilon_d,F,7,THR
+112,target,epsilon_d,F,8,VAL

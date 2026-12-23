@@ -19,6 +19,11 @@ pandas tables.
 
 Equally short paths are counted exactly, so results do not depend on how ties are broken.
 
+Besides the package, the repository holds an **agent skill** that takes a whole study from residue graphs to a
+verified report, for any system and for other edge weights than a correlation
+([below](#agent-skill-from-graphs-to-a-verified-report)). [CONTRIBUTING.md](CONTRIBUTING.md) says how the
+repository is organized, and how to change the package or the skill and test the change.
+
 [demo.ipynb](demo.ipynb) runs every analysis on a small toy network and checks each result against an independent
 computation (NetworkX enumeration of paths, recomputation from the definitions).
 [tutorial/walkthrough.ipynb](tutorial/README.md) runs the whole workflow, router ranking and path maps included, on a
@@ -127,6 +132,36 @@ python plotting/path_maps.py routers --edges edges.parquet --nodes nodes.csv --e
     --positions maps/positions.csv --routers results/routers/top_routers.csv --out maps
 ```
 
+## Agent skill: from graphs to a verified report
+
+[.claude/skills/gcpaths-report/](.claude/skills/gcpaths-report/SKILL.md) is a skill for coding agents: Claude Code
+loads it from that folder, and any other agent can read it as documentation ([AGENTS.md](AGENTS.md) points to it). It
+takes a complete study with this package through ten stages, for any system: input tables from weighted graphs (a
+correlation, a stiffness or any other positive weight), the ten commands of a run, checks of the outputs, summary
+tables per window, run and condition, figures, and a report in which every number is computed a second time from
+the primary outputs. It records the decisions that were settled when the workflow was first carried out, so that an
+agent without any context can do the work without asking for them.
+
+Its scripts need no editing for a new system. They read the three input tables and one small file, `study.json`,
+which names the runs and their conditions:
+
+```bash
+S=.claude/skills/gcpaths-report/scripts
+python $S/make_node_tables.py --residues residues.csv --sources "A:1-3" --targets "S:7-8" --out data/gcpaths_inputs
+python $S/make_gc_edges.py --edges raw.csv --kind stiffness --column k_pN_nm --out data/gcpaths_inputs/run1/edges.parquet
+python $S/describe_graphs.py                                       # the graphs in numbers, before any run
+python $S/second_classes.py --part chain                           # a second set of classes for the stratified shuffle
+bash   $S/run_all.sh run1 data/gcpaths_inputs results/gcpaths      # the ten commands of one run
+python $S/check_outputs.py                                         # input tables, manifests, consistency
+python $S/summarize.py && python $S/check_summary.py               # summary tables, and the paths again with NetworkX
+python $S/report.py                                                # tables, figures and numbers of the report
+python $S/check_report.py                                          # every table cell again from the package outputs
+python $S/test_the_check.py                                        # values changed on purpose have to be caught
+```
+
+The folder also holds an environment file and a driver with one command per stage, LaTeX skeletons of the report
+sections, and test cases for the skill itself.
+
 ## Reproducibility
 
 - Deterministic: the representative path of pair (s, t) in window w is drawn with
@@ -151,6 +186,13 @@ python -m pytest
 
 The tests compare against NetworkX (distances, all shortest paths, subset betweenness), brute-force enumeration of
 paths (ties, knockouts, entry modules) and direct recomputation (shuffles), and check the command-line interface.
+
+The scripts of the agent skill have a self-test of their own, a small study on synthetic data with known answers
+(about two minutes; see [CONTRIBUTING.md](CONTRIBUTING.md)):
+
+```bash
+bash .claude/skills/gcpaths-report/tests/selftest.sh
+```
 
 ## Citation and license
 

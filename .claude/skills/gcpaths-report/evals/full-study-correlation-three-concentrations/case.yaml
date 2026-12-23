@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: full-study-correlation-three-concentrations
+expected_outcome: |
+  The whole chain is carried out without a question to the user. The long table is split into one edge table per
+  run with the windows numbered from 0 and the correlation given to gcpaths unchanged. The six runs form three
+  conditions with two runs each, 0 mM is the reference, and the order of the concentrations is used. The graphs are
+  described before the runs, and the classes of the stratified shuffle are the larger units of the structure
+  (chains C and D; K and M; W, X, Y and Z), because edges between them are about three times as long as edges
+  inside them. Every run gets the ten gcpaths commands with 1,000 shuffles. Inputs and outputs are checked, summary
+  tables are built and recomputed independently, and the report has a section on the paths, a section on contacts
+  against correlations, a summary and an appendix, with the range of the runs beside every condition value and
+  without a path stiffness, because the weight is a correlation. No positions were given: the report has no maps,
+  or maps on a layout that every caption calls schematic. The median
+  path length falls from about 7.60 to 6.78 and 4.71; entry into the small subunits shifts to chain W (about 46 %,
+  96 % and 100 % of the paths); at 10 mM four residues share the first rank at 100 %. The numbers of the text are
+  typed into a check file and pass, and values changed on purpose are caught. The report says that two runs per
+  condition allow no statistical claim. Nothing is pushed or published, and the final message names the
+  assumptions made.
+context:
+  scaffold_script: place-files.sh

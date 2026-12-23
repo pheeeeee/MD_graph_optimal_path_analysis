@@ -1,0 +1,121 @@
+% !TEX root = ../report.tex
+% Appendix. Tables and figures: scripts/report.py of the skill (tables app_*, figures app_paths_runs and
+% app_routers_runs, which the package's own map tool draws). Without named regions, delete the first section.
+\appendix
+\clearpage
+\section{Named regions}
+\label{sec:app_regions}
+
+Sections~\ref{sec:paths} and~\ref{sec:contacts} name a residue by its domain, its
+residue name and number and, in brackets, its region, \tofill{one example}. A region is given only where the
+literature names it and gives its residues. Table~\ref{tab:app_regions} lists these regions. \tofill{How many of the
+residues lie in one of them}; the other residues are named by their domain alone.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Named regions: residues (\tofill{which numbering}) and source. \tofill{Each source in full: authors,
+    journal, volume, page, year, or the numbering scheme. What a row with two sources means.}}
+  \label{tab:app_regions}
+  \fittable{app_regions}
+\end{table}
+
+\clearpage
+\section{Router sets in rank order}
+\label{sec:app_routers}
+
+The tables of this appendix list the router set of each condition in rank order, with the quantities of
+Sections~\ref{sec:paths} and~\ref{sec:contacts} for each residue.
+\begin{itemize}
+  \item $B$: router share (Eq.~\ref{eq:B}). Residues with equal $B$ share a rank. \tofill{For a condition with
+    several runs: the mean of the runs, their smallest and largest value, and the number of runs in whose router
+    set the residue is.}
+  \item $b$ by target group: the share among the paths that end in each group.
+  \item Hop graph: router share $B^{\mathrm{hop}}$ and its rank (Section~\ref{sec:contacts_hop}).
+  \item Shuffle test (Section~\ref{sec:contacts_shuffle}): $z$ with the plain and with the stratified shuffle.
+    \tofill{A condition with several runs: the mean $z$ of its runs, and the number of runs with
+    $p_{\mathrm{high}} \le 0.05$. A condition with one run: $z$ and $p_{\mathrm{high}}$ of the run.}
+  \item Removal (Section~\ref{sec:contacts_removal}): mean added length, and share of lost pairs. \tofill{A condition
+    with several runs: the mean of its runs, where a run in which the residue lies on no path counts 0.}
+  \item \tofill{If another weight is compared: its router share and rank. A dash: the residue lies on no path.}
+\end{itemize}
+
+% One table per condition, on landscape pages. The file names are app_routers_<condition>, with every run of
+% characters that are not letters or digits in the name of the condition replaced by _ ("5 mM": 5_mM).
+% Repeat the table block for every condition, each on a page of its own: with \clearpage between two tables.
+% Without it LaTeX moves the later tables to float pages that are not turned, and cuts them at the page edge
+% without any warning in the log.
+\begin{landscape}
+\begin{table}[!htbp]
+  \centering
+  \caption{Router set of \tofill{the condition} in rank order \tofill{(mean of its runs)}. Columns: see the text of
+    Appendix~\ref{sec:app_routers}.}
+  \label{tab:app_routers_CONDITION}
+  \resizebox{\linewidth}{!}{\tablefile{app_routers_CONDITION}}
+\end{table}
+% \clearpage
+% \begin{table}[!htbp] ... the next condition ... \end{table}
+\end{landscape}
+
+\clearpage
+\section{Paths and routers of each run}
+\label{sec:app_maps}
+
+Figures~\ref{fig:app_paths_runs} and~\ref{fig:app_routers_runs} show each run separately. They are drawn by the
+plotting program of the \texttt{gcpaths} package, in the view of Figure~\ref{fig:paths_maps}, with the residues at
+\tofill{the positions used}.
+
+\begin{figure}[htbp]
+  \centering
+  \figurefile{app_paths_runs}
+  \caption{Optimal paths of each run. Dots: the residues, coloured as \tofill{the parts}. Grey lines: the edges
+    that are present in at least half of the windows of the run. Black lines: the edges on an optimal path, with
+    a width proportional to the share of the paths of the run that use the edge (all windows together). Stars:
+    sources. Diamonds: targets.}
+  \label{fig:app_paths_runs}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \figurefile{app_routers_runs}
+  \caption{Routers of each run. Circles: the residues of the router set of the run (rank \tofill{20} or better),
+    coloured as in Figure~\ref{fig:app_paths_runs}, with an area that grows with the router share $B$ of the run.
+    The routers of rank 1 to 3 are named by chain letter, one-letter residue code and residue number;
+    \tofill{the chain letters}. Thin grey lines: the edges that are present in at least half of the windows of
+    the run. Wider grey lines: the optimal paths of Figure~\ref{fig:app_paths_runs}, faded. Stars: sources.
+    Diamonds: targets.}
+  \label{fig:app_routers_runs}
+\end{figure}
+
+\clearpage
+\section{Pairs with a path in every window}
+\label{sec:app_windows}
+
+Table~\ref{tab:app_windows} gives, for each window, the number of pairs with a path and the length of the optimal
+paths (Section~\ref{sec:paths_length}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{The windows. Time: first and last frame of the window. Pairs with a path: of the \tofill{number} pairs
+    of a source and a target. $d$: \ifstiffness summed variance\else length\fi{} of the optimal path, median over
+    the pairs of the window\ifstiffness; $K$: path stiffness at this median\fi. Steps: median number of edges of an
+    optimal path.}
+  \label{tab:app_windows}
+  \fittable{app_windows}
+\end{table}
+
+\clearpage
+\section{End residues on the paths of other pairs}
+\label{sec:app_ends}
+
+A source or a target can lie on the optimal path of a pair of which it is not an end. Such residues are not
+ranked and are in no router set (Section~\ref{sec:paths_definitions}). Table~\ref{tab:app_end_residues} lists those
+with a router share of at least 10\,\% in some condition. For an end residue the share is taken over the pairs
+that do not have it as an end (Eq.~\ref{eq:B}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Sources and targets with a router share $B$ of at least 10\,\% in at least one condition. Values: $B$
+    in percent. \tofill{A condition with several runs: mean of its runs, and their smallest and largest value.}}
+  \label{tab:app_end_residues}
+  \fittable{app_end_residues}
+\end{table}

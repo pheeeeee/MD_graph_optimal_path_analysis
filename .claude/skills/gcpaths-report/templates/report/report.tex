@@ -1,0 +1,74 @@
+% Skeleton of the report of a gcpaths study (skill gcpaths-report).
+% Compile from this folder, twice:  pdflatex -interaction=nonstopmode -halt-on-error report.tex
+%
+% Everything printed in red, \tofill{...}, is a place to fill in. The skeleton compiles before any table or figure
+% exists: \tablefile and \figurefile print a red note for a file that is not there yet. The report is finished when
+%   grep -n '\\tofill{' sessions/*.tex                  finds nothing, the title, date and abstract below are filled,
+%   the compiled text shows no red note, and
+%   grep -n 'undefined\|Overfull' report.log           finds nothing.
+% If the project has its own report template, keep that template and copy only the session files.
+\documentclass[11pt]{article}
+\usepackage[utf8]{inputenc}
+% T1 encoding only together with a scalable font: without one, T1 text is set in bitmap fonts that TeX generates
+% outside the project.
+\IfFileExists{lmodern.sty}{\usepackage[T1]{fontenc}\usepackage{lmodern}}{}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{pdflscape}
+\usepackage{hyperref}
+\graphicspath{{figures/}}
+
+% The weight of the graphs. \stiffnesstrue: the length of an edge is a variance (a stiffness weight), and a path has
+% a nominal stiffness K. \stiffnessfalse: the length of an edge is -ln r of a correlation r; no K, no unit, and
+% "softest" reads "weakest". The sections switch their definitions, captions and limits on it.
+\newif\ifstiffness
+\stiffnesstrue
+\newcommand{\weakest}{\ifstiffness softest\else weakest\fi}
+\newcommand{\lengthunit}{\ifstiffness\ (\AA$^2$)\fi}
+
+\newcommand{\tofill}[1]{\textcolor{red}{[#1]}}
+\newcommand{\tablefile}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1}}%
+  {\tofill{table \detokenize{#1} not generated yet}}}
+\newcommand{\figurefile}[1]{\IfFileExists{figures/#1.pdf}{\includegraphics[width=\linewidth]{#1}}%
+  {\tofill{figure \detokenize{#1} not generated yet}}}
+% A table whose size grows with the study (one row per window, per residue): printed as it is, and scaled down only
+% if it is wider than the text or taller than a page allows. Without this a long table is "too large for page".
+\newsavebox{\fitbox}
+\newcommand{\fittable}[1]{\sbox{\fitbox}{\tablefile{#1}}%
+  \ifdim\wd\fitbox>\linewidth \sbox{\fitbox}{\resizebox{\linewidth}{!}{\usebox{\fitbox}}}\fi
+  \ifdim\dimexpr\ht\fitbox+\dp\fitbox\relax>0.8\textheight
+    \sbox{\fitbox}{\resizebox*{!}{0.8\textheight}{\usebox{\fitbox}}}\fi
+  \usebox{\fitbox}}
+% The counts of the last check of this report: \checksall, \checkscells, \checkstext, \checksfailed. They are never
+% typed. check_report.py writes them into tables/check_counts.tex; compile after its last run.
+\IfFileExists{tables/check_counts.tex}{\input{tables/check_counts.tex}}{%
+  \def\checksall{\tofill{run check\_report.py}}\def\checkscells{\tofill{run check\_report.py}}%
+  \def\checkstext{\tofill{run check\_report.py}}\def\checksfailed{\tofill{run check\_report.py}}}
+
+\title{\tofill{title of the study}}
+\author{}
+\date{\tofill{date}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\tofill{What the graphs are: system, runs, windows, what an edge is and what its weight is. Then one or two sentences
+per section: what Section~\ref{sec:paths} follows and reports, what
+Section~\ref{sec:contacts} separates and how, and that Section~\ref{sec:summary} summarizes both.
+No result in the abstract that the sections do not contain.}
+\end{abstract}
+
+\tableofcontents
+
+% Sections on how the graphs were built (runs, frames, windows, nodes, edges, weights) come first if this report
+% has to contain them: number the files so that they sort in the order of the report.
+\input{sessions/01_paths.tex}
+\input{sessions/02_contacts.tex}
+\input{sessions/03_summary.tex}
+\input{sessions/appendix.tex}
+
+\end{document}

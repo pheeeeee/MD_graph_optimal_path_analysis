@@ -1,0 +1,289 @@
+% !TEX root = ../report.tex
+% Section on contacts and weights. Tables, figure and numbers: scripts/report.py of the skill (tables contacts_*,
+% figure contacts_scatter, numbers contacts_numbers.csv). Without another weight, delete the subsection on it.
+\section{Contacts or \tofill{the weight}: what sets the paths}
+\label{sec:contacts}
+
+The optimal paths of Section~\ref{sec:paths} depend on two things: which residues are in contact, and
+\tofill{what the weight measures, for example how stiff each contact is}. This section separates the two with
+\tofill{three or four} comparisons.
+\begin{itemize}
+  \item The hop graph keeps the contacts and gives every contact the same length. Which routers are routers by
+    the contacts alone (Section~\ref{sec:contacts_hop})?
+  \item The shuffled graphs keep the contacts and the set of weights and assign the weights at random. Do the
+    routers and the path lengths differ from those of a random assignment (Section~\ref{sec:contacts_shuffle})?
+  \item The removal of a residue takes it out of the graph. Is a router necessary, or is there a way around it
+    that is almost as short (Section~\ref{sec:contacts_removal})?
+  \item \tofill{Only if router shares with another weight exist for the same contacts: do the two weights give the
+    same routers (Section~\ref{sec:contacts_other})?}
+\end{itemize}
+The runs, windows, sources, targets and pairs are those of Section~\ref{sec:paths_definitions}.
+
+\subsection{Definitions and data}
+\label{sec:contacts_definitions}
+
+\paragraph{Hop graph.} The hop graph of window $w$ has the edges $E_w$, each with length 1. Its shortest paths
+are the paths with the fewest steps, and a pair usually has many of them. Let $\sigma_w(s, t)$ be the number of
+shortest paths of a pair and $\sigma_w(s, t; v)$ the number of those that pass through $v$. The router share in
+the hop graph is
+\begin{equation}
+  B^{\mathrm{hop}}_w(v) = \frac{1}{\lvert P_w(v) \rvert} \sum_{(s, t) \in P_w(v)}
+     \frac{\sigma_w(s, t; v)}{\sigma_w(s, t)} .
+  \label{eq:Bhop}
+\end{equation}
+Eq.~\ref{eq:B} is the case of one shortest path per pair. Run values, condition values, ranks and router sets
+are formed as in Section~\ref{sec:paths_definitions}. $S$ denotes the router set of a condition with the weighted
+length and $H$ its router set in the hop graph.
+
+\paragraph{Comparing two router shares.} For two router shares $B$ and $B'$ of the same run or condition:
+\begin{itemize}
+  \item \emph{routers in common}: the number of residues that are in both router sets;
+  \item $\rho$: the Spearman rank correlation of $B$ and $B'$ over the residues, other than end residues, with
+    $B > 0$ or $B' > 0$.
+\end{itemize}
+Three numbers describe how far one router share is concentrated on few residues:
+\begin{align}
+  T_1 &= \max_v B(v), \qquad T_{20} = \text{sum of the 20 largest } B(v), \\
+  N_{\mathrm{eff}} &= \Bigl( \sum_v p_v^2 \Bigr)^{-1} \quad \text{with} \quad p_v = \frac{B(v)}{\sum_u B(u)} .
+\end{align}
+\begin{itemize}
+  \item $T_{20}$ is the mean number of the 20 leading residues that a path passes through.
+  \item $N_{\mathrm{eff}}$ is the effective number of routers. It equals $N$ when $N$ residues carry the paths in
+    equal parts, and it falls when the paths concentrate on fewer residues.
+  \item The value of a condition with several runs is computed from its router shares, which are means of its
+    runs. The tables give under it the values computed in each single run. A mean of several runs spreads the
+    shares over the residues of all of them, so the value of the condition can lie outside the range of its runs.
+\end{itemize}
+
+\paragraph{Shuffled weights.} In a shuffle, the edge lengths of a window are assigned anew to its edges by a
+random permutation. The contacts and the set of values stay; which contact carries which value is random.
+\begin{itemize}
+  \item \emph{Plain shuffle}: one permutation over all edges of the window.
+  \item \emph{Stratified shuffle}: the edges whose two residues lie in the same part are permuted among
+    themselves, and so are the edges between two parts. \tofill{What a part is here (the chain, or which grouping
+    of chains) and why: the median length of the edges inside a part and between parts, and the share of the
+    variance of the logarithm of the length that the two classes explain (graph\_classes.csv).}
+  \item Each window is shuffled $M = 1{,}000$ times in each of the two ways. $B^{(m)}(v)$ is the router share of
+    the run in shuffle $m$: the mean, over its windows, of the router share in the $m$-th shuffle of each window.
+  \item For a residue, with $\bar B(v)$ and $\mathrm{SD}(v)$ the mean and the standard deviation of the
+    $B^{(m)}(v)$:
+    \begin{align}
+      z(v) &= \frac{B(v) - \bar B(v)}{\mathrm{SD}(v)}, \\
+      p_{\mathrm{high}}(v) &= \frac{1 + \#\{\, m : B^{(m)}(v) \ge B(v) \,\}}{M + 1}, \\
+      p_{\mathrm{low}}(v) &= \frac{1 + \#\{\, m : B^{(m)}(v) \le B(v) \,\}}{M + 1} .
+    \end{align}
+  \item For a pair in a window, with $d^{(m)}_w(s, t)$ its distance in shuffle $m$:
+    \begin{align}
+      p_{\mathrm{longer}} &= \frac{1 + \#\{\, m : d^{(m)}_w(s, t) \ge d_w(s, t) \,\}}{M + 1}, \\
+      p_{\mathrm{shorter}} &= \frac{1 + \#\{\, m : d^{(m)}_w(s, t) \le d_w(s, t) \,\}}{M + 1} .
+    \end{align}
+    A small $p_{\mathrm{longer}}$ means that the observed path is longer than nearly all shuffled ones.
+  \item The smallest possible $p$ is $1/1{,}001$, which the tables print as 0.001. The $p$-values are per residue
+    or per pair. They are not corrected for the number of residues or pairs.
+\end{itemize}
+
+\paragraph{Removal of a residue.} For a residue $x$ that is not an end residue, $G_w^{(-x)}$ is the window graph
+without $x$ and its edges, and $d_w^{(-x)}$ the distance in it. The removal adds the length
+\begin{equation}
+  \Delta_w(x; s, t) = d_w^{(-x)}(s, t) - d_w(s, t) \ge 0
+\end{equation}
+to the optimal path of a pair. $\Delta > 0$ exactly when the path passes through $x$. A pair without a path in
+$G_w^{(-x)}$ is \emph{lost}.
+\begin{itemize}
+  \item Per window: the mean of $\Delta$ over the pairs of $P_w$ that keep a path, and the share of the pairs of
+    $P_w$ that are lost. The values of a run are the means over its windows.
+  \item Largest $\Delta$ of a run: the largest added length of a single pair in any of its windows.
+  \item Only residues that lie on an optimal path of the run are removed, one at a time.
+\end{itemize}
+
+% Only if router shares with another weight exist for the same nodes, windows, edges, sources and targets.
+\paragraph{\tofill{The other weight}.} \tofill{Which graphs, and that they have the same nodes, windows and edges
+(verified how); what their weight and their edge length are; whether every pair with a path has one optimal path
+there as well; the symbol of their router share and of their router set.}
+
+\subsection{Hop graph}
+\label{sec:contacts_hop}
+
+Table~\ref{tab:contacts_hop} compares the router shares with the weighted length and in the hop graph, and
+Figure~\ref{fig:contacts_scatter} plots one against the other.
+\begin{itemize}
+  \item \tofill{Routers in common per condition, of how many; the range of the single runs.}
+  \item \tofill{Rank correlation per condition.}
+  \item \tofill{Concentration: $T_1$, $T_{20}$ and $N_{\mathrm{eff}}$ with both lengths.}
+  \item \tofill{Residues far above the diagonal (routers through their weights) and far below it (routers by the
+    contacts alone), with their two shares.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Router shares with the weighted length and in the hop graph. Routers in common: residues in both
+    router sets. $\rho$: Spearman correlation of the two shares over the residues with a positive value in either.
+    $T_1$: largest router share. $T_{20}$: sum of the 20 largest. $N_{\mathrm{eff}}$: effective number of
+    routers. \tofill{The row of a condition with several runs is computed from the router shares averaged over its
+    runs; the row under it gives the smallest and the largest value of the single runs.}}
+  \label{tab:contacts_hop}
+  \resizebox{\linewidth}{!}{\tablefile{contacts_hop}}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \figurefile{contacts_scatter}
+  \caption{Router share with the weighted length against the router share in the hop graph, per condition. One
+    point per residue that is not an end residue and lies on a path with one of the two lengths. Colour and
+    shape: whether the residue is in the router set with both lengths, with one of them or with neither. Dotted
+    lines: the smallest share of a residue in the router set (horizontal: weighted length; vertical: hop graph).
+    Named: among the residues of either router set, the three with the largest and the three with the smallest
+    difference of the two shares; two names at one point belong to two residues with the same shares.}
+  \label{fig:contacts_scatter}
+\end{figure}
+
+\subsection{Shuffled weights}
+\label{sec:contacts_shuffle}
+
+\paragraph{Routers.} Table~\ref{tab:contacts_shuffle_routers} compares the router set of each run with the shuffled
+graphs.
+\begin{itemize}
+  \item \tofill{Per run: how many residues of the router set lie above the shuffles ($p_{\mathrm{high}} \le 0.05$),
+    plain and stratified; how many below.}
+  \item \tofill{Over all residues on a path, how many lie above the shuffles; what chance alone would give.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{The router set of each run against the shuffled graphs. Residues in the router set: more than 20 when
+    ranks are shared. $B$ above the shuffles: residues with $p_{\mathrm{high}} \le 0.05$. Median $z$: over the
+    residues of the router set. $B$ below the shuffles: residues with $p_{\mathrm{low}} \le 0.05$. Plain and
+    stratified: the two shuffles of Section~\ref{sec:contacts_definitions}, 1{,}000 each per window.}
+  \label{tab:contacts_shuffle_routers}
+  \resizebox{\linewidth}{!}{\tablefile{contacts_shuffle_routers}}
+\end{table}
+
+Table~\ref{tab:contacts_shuffle_common} gives the residues that are routers in every condition.
+\begin{itemize}
+  \item \tofill{For each of them: in how many runs it lies above the shuffles, and with which $z$.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{The residues that are in the router set of every condition, against the shuffled graphs. \tofill{A
+    condition with several runs: mean $z$ of its runs and, in brackets, the number of runs with
+    $p_{\mathrm{high}} \le 0.05$. A condition with one run: $z$ of the run and, in brackets, its
+    $p_{\mathrm{high}}$.}}
+  \label{tab:contacts_shuffle_common}
+  \tablefile{contacts_shuffle_common}
+\end{table}
+
+\paragraph{Path lengths.} Table~\ref{tab:contacts_shuffle_pairs} compares the length of the optimal path of each pair
+with its length in the shuffled graphs.
+\begin{itemize}
+  \item \tofill{Share of the pairs whose path is longer, and shorter, than in 95\,\% of the shuffles, per condition,
+    plain and stratified.}
+  \item \tofill{The median of $d$ over the median shuffled $d$; what a value above or below 1 means here.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Length of the optimal paths against the shuffled graphs. Longer: share of the pairs with
+    $p_{\mathrm{longer}} \le 0.05$, whose path is longer than in 95\,\% of the shuffles. Shorter: share of the
+    pairs with $p_{\mathrm{shorter}} \le 0.05$. $d$ / shuffled $d$: median over the pairs of the length of the
+    optimal path divided by the median of its 1{,}000 shuffled lengths. \tofill{Row under the reference condition:
+    smallest and largest value of its runs.}}
+  \label{tab:contacts_shuffle_pairs}
+  \resizebox{\linewidth}{!}{\tablefile{contacts_shuffle_pairs}}
+\end{table}
+
+\subsection{Removal of a router}
+\label{sec:contacts_removal}
+
+\tofill{In all runs together, how many combinations of a residue and a run have the residue on an optimal path, and
+how many per run.} Each of these residues was removed from the graphs of its run.
+\begin{itemize}
+  \item \tofill{The first-ranked residue of each run: share of the paths through it, pairs lost, mean and largest
+    added length (Table~\ref{tab:contacts_knockout}).}
+  \item \tofill{Over the residues of all router sets: how many removals, how many of them lose a pair.}
+  \item \tofill{The removals that lose the most pairs and those that add the most length
+    (Table~\ref{tab:contacts_knockout_extremes}); which residues they are and in which windows.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Removal of the first-ranked residue of each run; two or three residues where the first rank is
+    shared. Paths through it: share of the optimal paths that pass through the residue. Lost: share of the pairs
+    that have no path after the removal. Mean $\Delta$: mean added length over the pairs that keep a path.
+    Largest $\Delta$: largest added length of a single pair.}
+  \label{tab:contacts_knockout}
+  \resizebox{\linewidth}{!}{\tablefile{contacts_knockout}}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{The removals with the largest effect among all \tofill{number}: the six with the largest share of lost
+    pairs and the six with the largest mean added length. Columns as in Table~\ref{tab:contacts_knockout}.}
+  \label{tab:contacts_knockout_extremes}
+  \resizebox{\linewidth}{!}{\tablefile{contacts_knockout_extremes}}
+\end{table}
+
+% Only if router shares with another weight exist (see the definitions). Otherwise delete this subsection.
+\subsection{\tofill{Routers with the other weight}}
+\label{sec:contacts_other}
+
+Table~\ref{tab:contacts_other} compares the router sets with the weighted length ($S$), \tofill{with the other weight ($G$)}
+and in the hop graph ($H$).
+\begin{itemize}
+  \item \tofill{Routers in common between each two of the three sets, per condition; residues in all three;
+    residues that are routers with the weighted length only.}
+  \item \tofill{Rank correlations.}
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Router sets with the weighted length ($S$), \tofill{with the other weight ($G$)} and in the hop graph
+    ($H$). Routers in common: number of residues in the intersection. $\rho$: Spearman correlation of two router
+    shares over the residues with a positive value in either. \tofill{The row of a condition with several runs is
+    computed from the router shares averaged over its runs; the row under it gives the smallest and the largest
+    value of the single runs.}}
+  \label{tab:contacts_other}
+  \tablefile{contacts_other}
+\end{table}
+
+\subsection{Limits}
+\label{sec:contacts_limits}
+
+The limits of Section~\ref{sec:paths_limits} apply here as well. In addition:
+\begin{itemize}
+  \item \textbf{What the shuffle tests.} A shuffle asks whether a result differs from that of a random
+    assignment of the observed values to the observed contacts. It keeps the contacts fixed, and the stratified
+    shuffle knows only two classes of edges, inside a part and between parts. \tofill{If the classes were chosen
+    among several groupings, or a second choice was run: what changes with the choice.} A residue above the
+    shuffles is not shown to be functionally important.
+  \item \textbf{No correction.} The $p$-values are per residue or per pair. \tofill{With the number of residues in a
+    router set, how many with $p_{\mathrm{high}} \le 0.05$ are expected by chance if the residues were
+    independent}, which they are not: residues on the same path share their shares.
+  \item \textbf{A removal is a calculation on the graph.} It takes a node and its edges out of a graph that was
+    measured with the residue present. It does not say how the molecule would move without the residue or with a
+    mutated one.
+  \item \textbf{One residue at a time.} The removals do not test pairs or groups of residues. Two routers that
+    lie on alternative paths can be dispensable one by one and necessary together.
+  \item \textbf{Many shortest paths in the hop graph.} A pair has many paths with the fewest steps, and the hop
+    share of a residue counts its part of them (Eq.~\ref{eq:Bhop}). This alone spreads the hop shares over
+    more residues than the single optimal path of a pair.
+  \item \tofill{If another weight is compared: it compares two weights on the same contacts, not two sets of
+    simulations.}
+\end{itemize}
+
+\subsection{Data and programs}
+
+\begin{itemize}
+  \item Hop graph, shuffles and removals: package \texttt{gcpaths} \tofill{version}, as in
+    Section~\ref{sec:paths}; seed 0; folders \nolinkurl{paths_hop}, \nolinkurl{betweenness_hop},
+    \nolinkurl{shuffle}, \nolinkurl{shuffle_stratified} and \nolinkurl{knockout} of each run in
+    \nolinkurl{results/gcpaths/}.
+  \item \tofill{Router shares with the other weight: where they come from, and how they were checked (for example
+    by running the package on those graphs and comparing).}
+  \item Summary tables and checks: as in Section~\ref{sec:paths}.
+  \item Figure, tables and numbers: \nolinkurl{report.py}; the numbers behind them are in
+    \nolinkurl{results/report/}, and \nolinkurl{contacts_numbers.csv} holds numbers of the text that are not
+    cells of a table.
+  \item The shuffle tests and the removals themselves were not computed a second time: their $p$-values and
+    added lengths are taken from the package, and the check covers how they are counted and reported.
+\end{itemize}
